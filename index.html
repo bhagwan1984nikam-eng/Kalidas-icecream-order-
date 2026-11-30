@@ -157,14 +157,14 @@
         <!-- 4. Reports Section -->
         <div id="sec-reports" class="section">
             <div class="card">
-                <h2>महिन्याचा एकत्रित अहवाल व WhatsApp शेअरिंग</h2>
+                <h2>दैनिक ऑर्डर व मासिक एकत्रित अहवाल</h2>
                 <div class="form-group" style="margin-top: 8px;">
-                    <label>अहवालासाठी महिना निवडा:</label>
-                    <input type="month" id="reportMonthSelect" onchange="generateMonthlyReport()">
+                    <label>रोजची ऑर्डर पाहण्यासाठी व व्हॉट्सॲप ला पाठवण्यासाठी तारीख निवडा:</label>
+                    <input type="date" id="reportDateSelect" onchange="generateDateReport()">
                 </div>
                 <div class="form-group" style="margin-top: 8px;">
-                    <label>किंवा ठराविक तारीख निवडा (दैनिक अहवाल):</label>
-                    <input type="date" id="reportDateSelect" onchange="generateDateReport()">
+                    <label>महिन्याचा एकत्रित अहवाल पाहण्यासाठी महिना निवडा:</label>
+                    <input type="month" id="reportMonthSelect" onchange="generateMonthlyReport()">
                 </div>
                 <div id="dateReportOutput" style="margin-top:12px;"></div>
                 
@@ -511,13 +511,11 @@
             el.classList.add('active');
             if(id === 'reports') {
                 let now = new Date();
-                let monthInput = document.getElementById('reportMonthSelect');
-                if(!monthInput.value) {
-                    let y = now.getFullYear();
-                    let m = String(now.getMonth() + 1).padStart(2, '0');
-                    monthInput.value = `${y}-${m}`;
-                }
-                generateMonthlyReport();
+                let y = now.getFullYear();
+                let m = String(now.getMonth() + 1).padStart(2, '0');
+                document.getElementById('reportMonthSelect').value = `${y}-${m}`;
+                document.getElementById('reportDateSelect').valueAsDate = now;
+                generateDateReport();
             }
         }
 
@@ -990,166 +988,6 @@
             content.classList.toggle('open');
         }
 
-        function generateMonthlyReport() {
-            let selectedMonth = document.getElementById('reportMonthSelect').value;
-            if(!selectedMonth) return;
-
-            let displayMonth = formatMonthMY(selectedMonth);
-            let [yr, mo] = selectedMonth.split('-').map(Number);
-            let daysInMonth = new Date(yr, mo, 0).getDate();
-
-            getStore('shops', 'readonly').getAll().onsuccess = eShops => {
-                let allShops = eShops.target.result;
-                let shopOrderMap = {};
-                let shopPhoneMap = {};
-                let shopAddrMap = {};
-                allShops.forEach((s, index) => {
-                    shopOrderMap[s.name] = index;
-                    shopPhoneMap[s.name] = extractPhoneNumbers(s.details);
-                    shopAddrMap[s.name] = extractAddress(s.details) || s.route || '';
-                });
-
-                getStore('products', 'readonly').getAll().onsuccess = eP => {
-                    let prodList = eP.target.result;
-                    let prods = prodList.map(p => p.name);
-                    let prodPriceMap = {};
-                    prodList.forEach(p => prodPriceMap[p.name] = parseFloat(p.price) || 0);
-
-                    getStore('orders', 'readonly').getAll().onsuccess = eO => {
-                        let orders = eO.target.result.filter(o => (o.date || '').startsWith(selectedMonth));
-
-                        if(orders.length === 0) {
-                            document.getElementById('dateReportOutput').innerHTML = `<p style="color:red; text-align:center;">महिना ${displayMonth} साठी कोणतीही ऑर्डर सापडली नाही.</p>`;
-                            return;
-                        }
-
-                        let activeDates = new Set(orders.map(o => o.date));
-                        let activeDaysCount = Math.max(1, activeDates.size);
-
-                        let prodQtyTotals = {};
-                        let prodValTotals = {};
-                        prods.forEach(p => {
-                            prodQtyTotals[p] = 0;
-                            prodValTotals[p] = 0;
-                        });
-
-                        let totalBoxes = 0;
-                        let totalValue = 0;
-
-                        orders.forEach(o => {
-                            totalValue += (parseFloat(o.net) || 0);
-                            if(Array.isArray(o.items)) {
-                                o.items.forEach(i => {
-                                    let q = parseInt(i.qty) || 0;
-                                    let unitPrice = prodPriceMap[i.name] !== undefined ? prodPriceMap[i.name] : (parseFloat(i.price) || 0);
-                                    totalBoxes += q;
-                                    if(prodQtyTotals[i.name] !== undefined) {
-                                        prodQtyTotals[i.name] += q;
-                                        prodValTotals[i.name] += (q * unitPrice);
-                                    }
-                                });
-                            }
-                        });
-
-                        let html = `<h3>महिना: ${displayMonth} एकत्रित अहवाल व अंदाज</h3>`;
-                        html += `<div class="summary-box">
-                            <p><strong>एकूण ऑर्डर्स:</strong> ${orders.length} | <strong>सक्रिय दिवस:</strong> ${activeDaysCount} / ${daysInMonth} दिवस</p>
-                            <p style="margin-top:4px;"><strong>एकूण खपलेले प्रॉडक्ट्स (बॉक्स):</strong> ${totalBoxes} | <strong>एकूण व्हॅल्यू (नेट):</strong> ₹${totalValue.toFixed(2)}</p>
-                        </div>`;
-
-                        html += '<div class="table-responsive"><table><thead><tr><th>प्रॉडक्ट</th><th>एकूण खप (बॉक्स)</th><th>एकूण व्हॅल्यू (₹)</th><th>पुढील महिन्याचा अंदाज (बॉक्स)</th></tr></thead><tbody>';
-
-                        let totalForecastBoxes = 0;
-                        prods.forEach(p => {
-                            let qty = prodQtyTotals[p] || 0;
-                            let val = prodValTotals[p] || 0;
-                            let avgPerDay = qty / activeDaysCount;
-                            let forecast = Math.round(avgPerDay * daysInMonth);
-                            totalForecastBoxes += forecast;
-
-                            html += `<tr>
-                                <td><b>${p}</b></td>
-                                <td>${qty}</td>
-                                <td>₹${val.toFixed(2)}</td>
-                                <td><b>~${forecast}</b></td>
-                            </tr>`;
-                        });
-
-                        html += `<tr class="total-row">
-                            <td>एकूण (TOTAL)</td>
-                            <td>${totalBoxes}</td>
-                            <td>₹${totalValue.toFixed(2)}</td>
-                            <td>~${totalForecastBoxes}</td>
-                        </tr></tbody></table></div>`;
-
-                        // Shop-wise monthly summary with Name, Contact (+ Call button) and Address
-                        let shopAgg = {};
-                        orders.forEach(o => {
-                            if(!shopAgg[o.shop]) {
-                                shopAgg[o.shop] = {
-                                    shop: o.shop,
-                                    route: o.route || '',
-                                    phone: shopPhoneMap[o.shop] || '',
-                                    address: shopAddrMap[o.shop] || (o.route || ''),
-                                    boxes: 0,
-                                    net: 0
-                                };
-                            }
-                            shopAgg[o.shop].net += (parseFloat(o.net) || 0);
-                            if(Array.isArray(o.items)) {
-                                o.items.forEach(i => shopAgg[o.shop].boxes += (parseInt(i.qty) || 0));
-                            }
-                        });
-
-                        let shopRows = Object.values(shopAgg).sort((a, b) => {
-                            let posA = shopOrderMap[a.shop] !== undefined ? shopOrderMap[a.shop] : 999;
-                            let posB = shopOrderMap[b.shop] !== undefined ? shopOrderMap[b.shop] : 999;
-                            return posA - posB;
-                        });
-
-                        html += '<h4 style="margin-top:14px; font-size:0.92rem;">दुकानानुसार महिन्याचा तपशील (संपर्क व कॉल)</h4>';
-                        html += '<div class="table-responsive"><table><thead><tr><th>क्र.</th><th>दुकान नाव</th><th>पत्ता</th><th>संपर्क नंबर</th><th>बॉक्स</th><th>रक्कम</th></tr></thead><tbody>';
-                        shopRows.forEach((sr, idx) => {
-                            html += `<tr>
-                                <td>${idx + 1}</td>
-                                <td><b>${sr.shop}</b></td>
-                                <td>${sr.address || '-'}</td>
-                                <td>${renderCallButton(sr.phone)}</td>
-                                <td>${sr.boxes}</td>
-                                <td><b>₹${sr.net.toFixed(2)}</b></td>
-                            </tr>`;
-                        });
-                        html += '</tbody></table></div>';
-
-                        let routesList = [...new Set(orders.map(o => o.route))].join(', ');
-                        let csvContent = '\uFEFF';
-                        csvContent += `"कालिदास आईस्क्रीम - मासिक एकत्रित अहवाल"\n`;
-                        csvContent += `"महिना: ${displayMonth} | रूट: ${routesList} | एकूण बॉक्स: ${totalBoxes} | एकूण व्हॅल्यू: ₹${totalValue.toFixed(2)}"\n\n`;
-                        csvContent += `"प्रॉडक्ट","एकूण खप (बॉक्स)","एकूण व्हॅल्यू (₹)","पुढील महिन्याचा अंदाज (बॉक्स)"\n`;
-                        prods.forEach(p => {
-                            let qty = prodQtyTotals[p] || 0;
-                            let val = prodValTotals[p] || 0;
-                            let forecast = Math.round((qty / activeDaysCount) * daysInMonth);
-                            csvContent += `"${p}","${qty}","${val.toFixed(2)}","${forecast}"\n`;
-                        });
-                        csvContent += `\n"दुकानानुसार तपशील"\n`;
-                        csvContent += `"क्र.","दुकान नाव","पत्ता","संपर्क नंबर","एकूण बॉक्स","नेट रक्कम (₹)"\n`;
-                        shopRows.forEach((sr, idx) => {
-                            csvContent += `"${idx + 1}","${sr.shop}","${sr.address}","${sr.phone}","${sr.boxes}","${sr.net.toFixed(2)}"\n`;
-                        });
-
-                        latestReportPayload = {
-                            displayDate: `Month_${displayMonth}`,
-                            csvText: csvContent
-                        };
-
-                        html += `<button class="btn-whatsapp" style="margin-top:8px;" onclick="shareCSVDirectToWhatsApp()">📤 मासिक CSV अहवाल डायरेक्ट व्हॉट्सॲप ला पाठवा</button>`;
-                        document.getElementById('dateReportOutput').innerHTML = html;
-                    };
-                };
-            };
-        }
-
         function generateDateReport() {
             let selectedDate = document.getElementById('reportDateSelect').value;
             if(!selectedDate) return;
@@ -1183,7 +1021,7 @@
                             return posA - posB;
                         });
 
-                        let html = `<h3>दिनांक: ${displayDate} चा अहवाल</h3>`;
+                        let html = `<h3>दिनांक: ${displayDate} चा दैनिक अहवाल</h3>`;
                         html += '<div class="table-responsive"><table><thead><tr><th>क्र.</th><th>दुकान नाव</th><th>पत्ता</th><th>संपर्क नंबर</th>';
                         prods.forEach(p => html += `<th>${p}</th>`);
                         html += '<th>एकूण बॉक्स</th><th>नेट रक्कम</th></tr></thead><tbody>';
@@ -1259,6 +1097,153 @@
 
                         html += `<button class="btn-whatsapp" style="margin-top:8px;" onclick="shareCSVDirectToWhatsApp()">📤 एक्सेल CSV फाईल डायरेक्ट व्हॉट्सॲप ला पाठवा</button>`;
 
+                        document.getElementById('dateReportOutput').innerHTML = html;
+                    };
+                };
+            };
+        }
+
+        function generateMonthlyReport() {
+            let selectedMonth = document.getElementById('reportMonthSelect').value;
+            if(!selectedMonth) return;
+
+            let displayMonth = formatMonthMY(selectedMonth);
+
+            getStore('shops', 'readonly').getAll().onsuccess = eShops => {
+                let allShops = eShops.target.result;
+                let shopOrderMap = {};
+                let shopPhoneMap = {};
+                let shopAddrMap = {};
+                allShops.forEach((s, index) => {
+                    shopOrderMap[s.name] = index;
+                    shopPhoneMap[s.name] = extractPhoneNumbers(s.details);
+                    shopAddrMap[s.name] = extractAddress(s.details) || s.route || '';
+                });
+
+                getStore('products', 'readonly').getAll().onsuccess = eP => {
+                    let prodList = eP.target.result;
+                    let prods = prodList.map(p => p.name);
+                    let prodPriceMap = {};
+                    prodList.forEach(p => prodPriceMap[p.name] = parseFloat(p.price) || 0);
+
+                    getStore('orders', 'readonly').getAll().onsuccess = eO => {
+                        let orders = eO.target.result.filter(o => (o.date || '').startsWith(selectedMonth));
+
+                        if(orders.length === 0) {
+                            document.getElementById('dateReportOutput').innerHTML = `<p style="color:red; text-align:center;">महिना ${displayMonth} साठी कोणतीही ऑर्डर सापडली नाही.</p>`;
+                            return;
+                        }
+
+                        let prodQtyTotals = {};
+                        let prodValTotals = {};
+                        prods.forEach(p => {
+                            prodQtyTotals[p] = 0;
+                            prodValTotals[p] = 0;
+                        });
+
+                        let totalBoxes = 0;
+                        let totalValue = 0;
+
+                        orders.forEach(o => {
+                            totalValue += (parseFloat(o.net) || 0);
+                            if(Array.isArray(o.items)) {
+                                o.items.forEach(i => {
+                                    let q = parseInt(i.qty) || 0;
+                                    let unitPrice = prodPriceMap[i.name] !== undefined ? prodPriceMap[i.name] : (parseFloat(i.price) || 0);
+                                    totalBoxes += q;
+                                    if(prodQtyTotals[i.name] !== undefined) {
+                                        prodQtyTotals[i.name] += q;
+                                        prodValTotals[i.name] += (q * unitPrice);
+                                    }
+                                });
+                            }
+                        });
+
+                        let html = `<h3>महिना: ${displayMonth} एकत्रित अहवाल</h3>`;
+                        html += `<div class="summary-box">
+                            <p><strong>एकूण ऑर्डर्स:</strong> ${orders.length}</p>
+                            <p style="margin-top:4px;"><strong>एकूण खपलेले प्रॉडक्ट्स (बॉक्स):</strong> ${totalBoxes} | <strong>एकूण व्हॅल्यू (नेट):</strong> ₹${totalValue.toFixed(2)}</p>
+                        </div>`;
+
+                        html += '<div class="table-responsive"><table><thead><tr><th>प्रॉडक्ट</th><th>एकूण खप (बॉक्स)</th><th>एकूण व्हॅल्यू (₹)</th></tr></thead><tbody>';
+
+                        prods.forEach(p => {
+                            let qty = prodQtyTotals[p] || 0;
+                            let val = prodValTotals[p] || 0;
+
+                            html += `<tr>
+                                <td><b>${p}</b></td>
+                                <td>${qty}</td>
+                                <td>₹${val.toFixed(2)}</td>
+                            </tr>`;
+                        });
+
+                        html += `<tr class="total-row">
+                            <td>एकूण (TOTAL)</td>
+                            <td>${totalBoxes}</td>
+                            <td>₹${totalValue.toFixed(2)}</td>
+                        </tr></tbody></table></div>`;
+
+                        let shopAgg = {};
+                        orders.forEach(o => {
+                            if(!shopAgg[o.shop]) {
+                                shopAgg[o.shop] = {
+                                    shop: o.shop,
+                                    route: o.route || '',
+                                    phone: shopPhoneMap[o.shop] || '',
+                                    address: shopAddrMap[o.shop] || (o.route || ''),
+                                    boxes: 0,
+                                    net: 0
+                                };
+                            }
+                            shopAgg[o.shop].net += (parseFloat(o.net) || 0);
+                            if(Array.isArray(o.items)) {
+                                o.items.forEach(i => shopAgg[o.shop].boxes += (parseInt(i.qty) || 0));
+                            }
+                        });
+
+                        let shopRows = Object.values(shopAgg).sort((a, b) => {
+                            let posA = shopOrderMap[a.shop] !== undefined ? shopOrderMap[a.shop] : 999;
+                            let posB = shopOrderMap[b.shop] !== undefined ? shopOrderMap[b.shop] : 999;
+                            return posA - posB;
+                        });
+
+                        html += '<h4 style="margin-top:14px; font-size:0.92rem;">दुकानानुसार महिन्याचा तपशील (संपर्क व कॉल)</h4>';
+                        html += '<div class="table-responsive"><table><thead><tr><th>क्र.</th><th>दुकान नाव</th><th>पत्ता</th><th>संपर्क नंबर</th><th>बॉक्स</th><th>रक्कम</th></tr></thead><tbody>';
+                        shopRows.forEach((sr, idx) => {
+                            html += `<tr>
+                                <td>${idx + 1}</td>
+                                <td><b>${sr.shop}</b></td>
+                                <td>${sr.address || '-'}</td>
+                                <td>${renderCallButton(sr.phone)}</td>
+                                <td>${sr.boxes}</td>
+                                <td><b>₹${sr.net.toFixed(2)}</b></td>
+                            </tr>`;
+                        });
+                        html += '</tbody></table></div>';
+
+                        let routesList = [...new Set(orders.map(o => o.route))].join(', ');
+                        let csvContent = '\uFEFF';
+                        csvContent += `"कालिदास आईस्क्रीम - मासिक एकत्रित अहवाल"\n`;
+                        csvContent += `"महिना: ${displayMonth} | रूट: ${routesList} | एकूण बॉक्स: ${totalBoxes} | एकूण व्हॅल्यू: ₹${totalValue.toFixed(2)}"\n\n`;
+                        csvContent += `"प्रॉडक्ट","एकूण खप (बॉक्स)","एकूण व्हॅल्यू (₹)"\n`;
+                        prods.forEach(p => {
+                            let qty = prodQtyTotals[p] || 0;
+                            let val = prodValTotals[p] || 0;
+                            csvContent += `"${p}","${qty}","${val.toFixed(2)}"\n`;
+                        });
+                        csvContent += `\n"दुकानानुसार तपशील"\n`;
+                        csvContent += `"क्र.","दुकान नाव","पत्ता","संपर्क नंबर","एकूण बॉक्स","नेट रक्कम (₹)"\n`;
+                        shopRows.forEach((sr, idx) => {
+                            csvContent += `"${idx + 1}","${sr.shop}","${sr.address}","${sr.phone}","${sr.boxes}","${sr.net.toFixed(2)}"\n`;
+                        });
+
+                        latestReportPayload = {
+                            displayDate: `Month_${displayMonth}`,
+                            csvText: csvContent
+                        };
+
+                        html += `<button class="btn-whatsapp" style="margin-top:8px;" onclick="shareCSVDirectToWhatsApp()">📤 मासिक CSV अहवाल डायरेक्ट व्हॉट्सॲप ला पाठवा</button>`;
                         document.getElementById('dateReportOutput').innerHTML = html;
                     };
                 };
