@@ -35,6 +35,10 @@
         button.btn-jump { background: #3f51b5; color: white; padding: 5px 8px; font-size: 0.78rem; border: none; border-radius: 5px; cursor: pointer; margin-right: 2px; }
         button.btn-whatsapp { background: #128c7e; color: white; padding: 12px; font-size: 0.95rem; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; }
         
+        .call-link { display: inline-block; background: #2e7d32; color: #fff !important; text-decoration: none; padding: 4px 8px; border-radius: 5px; font-size: 0.75rem; font-weight: 700; margin-top: 3px; }
+        .call-link:active { background: #1b5e20; }
+        .summary-box { background: #fff8e1; border: 1px solid #ffe0b2; border-radius: 8px; padding: 12px; margin-bottom: 12px; font-size: 0.88rem; }
+
         .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 10px; }
         .product-card { display: flex; align-items: center; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px; gap: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.03); }
         .product-card .img-container { width: 85px; height: 85px; flex-shrink: 0; border-radius: 8px; overflow: hidden; border: 1px solid #eee; background: #fafafa; display: flex; align-items: center; justify-content: center; }
@@ -153,9 +157,13 @@
         <!-- 4. Reports Section -->
         <div id="sec-reports" class="section">
             <div class="card">
-                <h2>तारीखनुसार अहवाल व WhatsApp शेअरिंग</h2>
+                <h2>महिन्याचा एकत्रित अहवाल व WhatsApp शेअरिंग</h2>
                 <div class="form-group" style="margin-top: 8px;">
-                    <label>अहवालासाठी तारीख निवडा:</label>
+                    <label>अहवालासाठी महिना निवडा:</label>
+                    <input type="month" id="reportMonthSelect" onchange="generateMonthlyReport()">
+                </div>
+                <div class="form-group" style="margin-top: 8px;">
+                    <label>किंवा ठराविक तारीख निवडा (दैनिक अहवाल):</label>
                     <input type="date" id="reportDateSelect" onchange="generateDateReport()">
                 </div>
                 <div id="dateReportOutput" style="margin-top:12px;"></div>
@@ -382,7 +390,6 @@
             { name: "mango cone ₹30", price: 205, image: "mango_cone_30.png" }
         ];
 
-        // प्रत्येक कोन व प्रॉडक्टसाठी खास SVG आयकॉन जनरेटर
         function getFallbackIconDataURI(prodName) {
             let n = (prodName || '').toLowerCase();
             let scoopColor = '#ff80ab';
@@ -462,11 +469,39 @@
             return parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : dateStr;
         }
 
+        function formatMonthMY(monthStr) {
+            if(!monthStr) return '';
+            let parts = monthStr.split('-');
+            return parts.length === 2 ? `${parts[1]}-${parts[0]}` : monthStr;
+        }
+
         function extractPhoneNumbers(detailsStr) {
             if(!detailsStr) return '';
             let matches = detailsStr.match(/(?:\+?\d[\d\s-]{6,}\d)/g);
             if(!matches) return '';
             return matches.map(m => m.trim().replace(/\s+/g, ' ')).join(' / ');
+        }
+
+        function extractAddress(detailsStr) {
+            if(!detailsStr) return '';
+            let cleaned = detailsStr.replace(/(?:\+?\d[\d\s-]{6,}\d)/g, '');
+            return cleaned
+                .split('|')
+                .map(part => part.trim())
+                .filter(part => part.length > 0 && !/^(lokesh|sudhakar|harmalkar|mandar|tembkar|manjrekar|pawaskar|bhogate|shirsath|uttam|karpe|thakur|gawakar|pranita|rakesh|shetye|sanjana|mithun|nilesh|savarnkar|swapnil|juvekar|utkarsh|kishan|sunita|santosh|sanjay|dipak|mahadev|bhagirath|gavade|sandip|suresh|naik|toraskar|tulasulkar|nagesh|parab|dhuri|neha|korgaonkar|narvekar|mhadgut|kadam|mukesh|dinesh|badekar|abhijeet|bhogte|yogesh|patade|sandhya|ekavade|teli|parb|shailesh|rane|manjarekar|avate|पंकज)/i.test(part))
+                .join(', ');
+        }
+
+        function getPrimaryDialNumber(phoneStr) {
+            if(!phoneStr) return '';
+            let first = phoneStr.split('/')[0] || '';
+            return first.replace(/[^\d+]/g, '');
+        }
+
+        function renderCallButton(phoneStr) {
+            let dial = getPrimaryDialNumber(phoneStr);
+            if(!dial) return '-';
+            return `<div>${phoneStr}</div><a class="call-link" href="tel:${dial}">📞 कॉल करा</a>`;
         }
 
         function switchTab(id, el) {
@@ -475,8 +510,14 @@
             document.getElementById('sec-' + id).classList.add('active');
             el.classList.add('active');
             if(id === 'reports') {
-                document.getElementById('reportDateSelect').valueAsDate = new Date();
-                generateDateReport();
+                let now = new Date();
+                let monthInput = document.getElementById('reportMonthSelect');
+                if(!monthInput.value) {
+                    let y = now.getFullYear();
+                    let m = String(now.getMonth() + 1).padStart(2, '0');
+                    monthInput.value = `${y}-${m}`;
+                }
+                generateMonthlyReport();
             }
         }
 
@@ -712,15 +753,18 @@
                     }
                 }
 
-                let html = '<table><tr><th>क्रम</th><th>मार्ग</th><th>दुकान</th><th>कृती</th></tr>';
+                let html = '<table><tr><th>क्रम</th><th>मार्ग</th><th>दुकान व संपर्क</th><th>कृती</th></tr>';
                 shops.forEach((s, idx) => {
                     let safeRoute = (s.route || '').replace(/'/g, "\\'");
                     let safeName = (s.name || '').replace(/'/g, "\\'");
                     let safeDetails = (s.details || '').replace(/'/g, "\\'");
+                    let phone = extractPhoneNumbers(s.details);
+                    let callBtnHtml = phone ? `<br><a class="call-link" href="tel:${getPrimaryDialNumber(phone)}">📞 ${phone}</a>` : '';
+
                     html += `<tr>
                         <td><b>${idx + 1}</b></td>
                         <td>${s.route}</td>
-                        <td>${s.name}</td>
+                        <td><b>${s.name}</b>${callBtnHtml}</td>
                         <td>
                             <button class="btn-jump" onclick="jumpShop(${s.id}, ${idx}, ${shops.length})">🔀 क्रम बदला</button>
                             <button class="btn-edit" onclick="editShop(${s.id}, '${safeRoute}', '${safeName}', '${safeDetails}')">एडिट</button>
@@ -946,6 +990,166 @@
             content.classList.toggle('open');
         }
 
+        function generateMonthlyReport() {
+            let selectedMonth = document.getElementById('reportMonthSelect').value;
+            if(!selectedMonth) return;
+
+            let displayMonth = formatMonthMY(selectedMonth);
+            let [yr, mo] = selectedMonth.split('-').map(Number);
+            let daysInMonth = new Date(yr, mo, 0).getDate();
+
+            getStore('shops', 'readonly').getAll().onsuccess = eShops => {
+                let allShops = eShops.target.result;
+                let shopOrderMap = {};
+                let shopPhoneMap = {};
+                let shopAddrMap = {};
+                allShops.forEach((s, index) => {
+                    shopOrderMap[s.name] = index;
+                    shopPhoneMap[s.name] = extractPhoneNumbers(s.details);
+                    shopAddrMap[s.name] = extractAddress(s.details) || s.route || '';
+                });
+
+                getStore('products', 'readonly').getAll().onsuccess = eP => {
+                    let prodList = eP.target.result;
+                    let prods = prodList.map(p => p.name);
+                    let prodPriceMap = {};
+                    prodList.forEach(p => prodPriceMap[p.name] = parseFloat(p.price) || 0);
+
+                    getStore('orders', 'readonly').getAll().onsuccess = eO => {
+                        let orders = eO.target.result.filter(o => (o.date || '').startsWith(selectedMonth));
+
+                        if(orders.length === 0) {
+                            document.getElementById('dateReportOutput').innerHTML = `<p style="color:red; text-align:center;">महिना ${displayMonth} साठी कोणतीही ऑर्डर सापडली नाही.</p>`;
+                            return;
+                        }
+
+                        let activeDates = new Set(orders.map(o => o.date));
+                        let activeDaysCount = Math.max(1, activeDates.size);
+
+                        let prodQtyTotals = {};
+                        let prodValTotals = {};
+                        prods.forEach(p => {
+                            prodQtyTotals[p] = 0;
+                            prodValTotals[p] = 0;
+                        });
+
+                        let totalBoxes = 0;
+                        let totalValue = 0;
+
+                        orders.forEach(o => {
+                            totalValue += (parseFloat(o.net) || 0);
+                            if(Array.isArray(o.items)) {
+                                o.items.forEach(i => {
+                                    let q = parseInt(i.qty) || 0;
+                                    let unitPrice = prodPriceMap[i.name] !== undefined ? prodPriceMap[i.name] : (parseFloat(i.price) || 0);
+                                    totalBoxes += q;
+                                    if(prodQtyTotals[i.name] !== undefined) {
+                                        prodQtyTotals[i.name] += q;
+                                        prodValTotals[i.name] += (q * unitPrice);
+                                    }
+                                });
+                            }
+                        });
+
+                        let html = `<h3>महिना: ${displayMonth} एकत्रित अहवाल व अंदाज</h3>`;
+                        html += `<div class="summary-box">
+                            <p><strong>एकूण ऑर्डर्स:</strong> ${orders.length} | <strong>सक्रिय दिवस:</strong> ${activeDaysCount} / ${daysInMonth} दिवस</p>
+                            <p style="margin-top:4px;"><strong>एकूण खपलेले प्रॉडक्ट्स (बॉक्स):</strong> ${totalBoxes} | <strong>एकूण व्हॅल्यू (नेट):</strong> ₹${totalValue.toFixed(2)}</p>
+                        </div>`;
+
+                        html += '<div class="table-responsive"><table><thead><tr><th>प्रॉडक्ट</th><th>एकूण खप (बॉक्स)</th><th>एकूण व्हॅल्यू (₹)</th><th>पुढील महिन्याचा अंदाज (बॉक्स)</th></tr></thead><tbody>';
+
+                        let totalForecastBoxes = 0;
+                        prods.forEach(p => {
+                            let qty = prodQtyTotals[p] || 0;
+                            let val = prodValTotals[p] || 0;
+                            let avgPerDay = qty / activeDaysCount;
+                            let forecast = Math.round(avgPerDay * daysInMonth);
+                            totalForecastBoxes += forecast;
+
+                            html += `<tr>
+                                <td><b>${p}</b></td>
+                                <td>${qty}</td>
+                                <td>₹${val.toFixed(2)}</td>
+                                <td><b>~${forecast}</b></td>
+                            </tr>`;
+                        });
+
+                        html += `<tr class="total-row">
+                            <td>एकूण (TOTAL)</td>
+                            <td>${totalBoxes}</td>
+                            <td>₹${totalValue.toFixed(2)}</td>
+                            <td>~${totalForecastBoxes}</td>
+                        </tr></tbody></table></div>`;
+
+                        // Shop-wise monthly summary with Name, Contact (+ Call button) and Address
+                        let shopAgg = {};
+                        orders.forEach(o => {
+                            if(!shopAgg[o.shop]) {
+                                shopAgg[o.shop] = {
+                                    shop: o.shop,
+                                    route: o.route || '',
+                                    phone: shopPhoneMap[o.shop] || '',
+                                    address: shopAddrMap[o.shop] || (o.route || ''),
+                                    boxes: 0,
+                                    net: 0
+                                };
+                            }
+                            shopAgg[o.shop].net += (parseFloat(o.net) || 0);
+                            if(Array.isArray(o.items)) {
+                                o.items.forEach(i => shopAgg[o.shop].boxes += (parseInt(i.qty) || 0));
+                            }
+                        });
+
+                        let shopRows = Object.values(shopAgg).sort((a, b) => {
+                            let posA = shopOrderMap[a.shop] !== undefined ? shopOrderMap[a.shop] : 999;
+                            let posB = shopOrderMap[b.shop] !== undefined ? shopOrderMap[b.shop] : 999;
+                            return posA - posB;
+                        });
+
+                        html += '<h4 style="margin-top:14px; font-size:0.92rem;">दुकानानुसार महिन्याचा तपशील (संपर्क व कॉल)</h4>';
+                        html += '<div class="table-responsive"><table><thead><tr><th>क्र.</th><th>दुकान नाव</th><th>पत्ता</th><th>संपर्क नंबर</th><th>बॉक्स</th><th>रक्कम</th></tr></thead><tbody>';
+                        shopRows.forEach((sr, idx) => {
+                            html += `<tr>
+                                <td>${idx + 1}</td>
+                                <td><b>${sr.shop}</b></td>
+                                <td>${sr.address || '-'}</td>
+                                <td>${renderCallButton(sr.phone)}</td>
+                                <td>${sr.boxes}</td>
+                                <td><b>₹${sr.net.toFixed(2)}</b></td>
+                            </tr>`;
+                        });
+                        html += '</tbody></table></div>';
+
+                        let routesList = [...new Set(orders.map(o => o.route))].join(', ');
+                        let csvContent = '\uFEFF';
+                        csvContent += `"कालिदास आईस्क्रीम - मासिक एकत्रित अहवाल"\n`;
+                        csvContent += `"महिना: ${displayMonth} | रूट: ${routesList} | एकूण बॉक्स: ${totalBoxes} | एकूण व्हॅल्यू: ₹${totalValue.toFixed(2)}"\n\n`;
+                        csvContent += `"प्रॉडक्ट","एकूण खप (बॉक्स)","एकूण व्हॅल्यू (₹)","पुढील महिन्याचा अंदाज (बॉक्स)"\n`;
+                        prods.forEach(p => {
+                            let qty = prodQtyTotals[p] || 0;
+                            let val = prodValTotals[p] || 0;
+                            let forecast = Math.round((qty / activeDaysCount) * daysInMonth);
+                            csvContent += `"${p}","${qty}","${val.toFixed(2)}","${forecast}"\n`;
+                        });
+                        csvContent += `\n"दुकानानुसार तपशील"\n`;
+                        csvContent += `"क्र.","दुकान नाव","पत्ता","संपर्क नंबर","एकूण बॉक्स","नेट रक्कम (₹)"\n`;
+                        shopRows.forEach((sr, idx) => {
+                            csvContent += `"${idx + 1}","${sr.shop}","${sr.address}","${sr.phone}","${sr.boxes}","${sr.net.toFixed(2)}"\n`;
+                        });
+
+                        latestReportPayload = {
+                            displayDate: `Month_${displayMonth}`,
+                            csvText: csvContent
+                        };
+
+                        html += `<button class="btn-whatsapp" style="margin-top:8px;" onclick="shareCSVDirectToWhatsApp()">📤 मासिक CSV अहवाल डायरेक्ट व्हॉट्सॲप ला पाठवा</button>`;
+                        document.getElementById('dateReportOutput').innerHTML = html;
+                    };
+                };
+            };
+        }
+
         function generateDateReport() {
             let selectedDate = document.getElementById('reportDateSelect').value;
             if(!selectedDate) return;
@@ -956,9 +1160,11 @@
                 let allShops = eShops.target.result;
                 let shopOrderMap = {};
                 let shopPhoneMap = {};
+                let shopAddrMap = {};
                 allShops.forEach((s, index) => {
                     shopOrderMap[s.name] = index;
                     shopPhoneMap[s.name] = extractPhoneNumbers(s.details);
+                    shopAddrMap[s.name] = extractAddress(s.details) || s.route || '';
                 });
 
                 getStore('products', 'readonly').getAll().onsuccess = eP => {
@@ -978,7 +1184,7 @@
                         });
 
                         let html = `<h3>दिनांक: ${displayDate} चा अहवाल</h3>`;
-                        html += '<div class="table-responsive"><table><thead><tr><th>क्र.</th><th>दुकान</th><th>संपर्क नंबर</th>';
+                        html += '<div class="table-responsive"><table><thead><tr><th>क्र.</th><th>दुकान नाव</th><th>पत्ता</th><th>संपर्क नंबर</th>';
                         prods.forEach(p => html += `<th>${p}</th>`);
                         html += '<th>एकूण बॉक्स</th><th>नेट रक्कम</th></tr></thead><tbody>';
 
@@ -995,9 +1201,10 @@
                                     rowTotalQty += i.qty;
                                 });
                             }
-                            let phone = shopPhoneMap[o.shop] || '-';
+                            let phone = shopPhoneMap[o.shop] || '';
+                            let addr = shopAddrMap[o.shop] || (o.route || '-');
 
-                            html += `<tr><td>${idx+1}</td><td>${o.shop}</td><td>${phone}</td>`;
+                            html += `<tr><td>${idx+1}</td><td><b>${o.shop}</b></td><td>${addr}</td><td>${renderCallButton(phone)}</td>`;
                             prods.forEach(p => { 
                                 html += `<td>${pMap[p] || 0}</td>`; 
                                 totals[p] += (pMap[p] || 0); 
@@ -1007,7 +1214,7 @@
                             grandAmt += o.net;
                         });
 
-                        html += `<tr class="total-row"><td colspan="3">एकूण (TOTAL)</td>`;
+                        html += `<tr class="total-row"><td colspan="4">एकूण (TOTAL)</td>`;
                         prods.forEach(p => { html += `<td>${totals[p]}</td>`; });
                         html += `<td><b>${grandQty}</b></td><td><b>₹${grandAmt.toFixed(2)}</b></td></tr></tbody></table></div>`;
 
@@ -1017,7 +1224,7 @@
                         csvContent += `"कालिदास आईस्क्रीम"\n`;
                         csvContent += `"दिनांक: ${displayDate} | रूट: ${routesList}"\n\n`;
                         
-                        let csvHeader = 'क्र.,दुकान,संपर्क नंबर,';
+                        let csvHeader = 'क्र.,दुकान नाव,पत्ता,संपर्क नंबर,';
                         prods.forEach(p => csvHeader += `"${p}",`);
                         csvHeader += 'एकूण बॉक्स,नेट रक्कम (₹)\n';
                         csvContent += csvHeader;
@@ -1032,13 +1239,14 @@
                                 });
                             }
                             let phone = shopPhoneMap[o.shop] || '';
+                            let addr = shopAddrMap[o.shop] || (o.route || '');
 
-                            csvContent += `"${idx + 1}","${o.shop}","${phone}",`;
+                            csvContent += `"${idx + 1}","${o.shop}","${addr}","${phone}",`;
                             prods.forEach(p => { csvContent += `"${pMap[p]}",`; });
                             csvContent += `"${rowTotalQty}","${o.net}"\n`;
                         });
 
-                        csvContent += `"","एकूण (TOTAL)","",`;
+                        csvContent += `"","एकूण (TOTAL)","","",`;
                         prods.forEach(p => {
                             csvContent += `"${totals[p]}",`;
                         });
@@ -1066,7 +1274,6 @@
             let blob = new Blob([latestReportPayload.csvText], { type: 'text/csv;charset=utf-8;' });
             let file = new File([blob], fileName, { type: 'text/csv' });
 
-            // डायरेक्ट फाईल शेअरिंग (Web Share API) - डाऊनलोडशिवाय थेट WhatsApp वर पाठवण्याचा प्रयत्न
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
                 try {
                     await navigator.share({
@@ -1080,7 +1287,6 @@
                 }
             }
 
-            // जर ब्राउझर थेट फाईल शेअरिंगला परवानगी देत नसेल तर पर्याय म्हणून फाईल डाऊनलोड व WhatsApp उघडणे
             let l = document.createElement('a');
             l.href = URL.createObjectURL(blob);
             l.download = fileName;
