@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#d81b60">
     <title>कालिदास आईस्क्रीम ऑर्डर ॲप</title>
     <style>
         :root { 
@@ -43,7 +44,6 @@
         .product-card { display: flex; align-items: center; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px; gap: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.03); }
         .product-card .img-container { width: 85px; height: 85px; flex-shrink: 0; border-radius: 8px; overflow: hidden; border: 1px solid #eee; background: #fafafa; display: flex; align-items: center; justify-content: center; }
         .product-card img.large-thumb { width: 100%; height: 100%; object-fit: cover; }
-        .large-thumb-placeholder { font-size: 2.2rem; }
         
         .product-info { flex-grow: 1; overflow: hidden; }
         .product-info h4 { font-size: 0.85rem; font-weight: 600; color: #2d3748; margin-bottom: 3px; line-height: 1.25; }
@@ -278,7 +278,7 @@
             {"route": "Mangaon", "name": "narvekar general Store ,Khirmale", "details": "9420 963 301"},
             {"route": "Kudal", "name": "Bikaner bakery, zarap", "details": "9660944649 mukesh"},
             {"route": "Kudal", "name": "Ramache dukaan, Gudhipur", "details": "730 325 5652"},
-            {"route": "Kudal", "name": "Aapana Bazar, Kudal", "details": ""},
+            {"route": "Kudal", "name": "Aapala Bazar, Kudal", "details": ""},
             {"route": "Kudal", "name": "Dhanlaxmi sweets , malvan road", "details": "Dinesh 9975939632"},
             {"route": "Kudal", "name": "Kudaleshwar ice cream, Kudal", "details": "7775860235"},
             {"route": "Kudal", "name": "Shri Swami Samarth cold drink, opp. bharat gas", "details": "Badekar 9422963794"},
@@ -1298,6 +1298,47 @@
                     };
                 };
             };
+        }
+
+        // Inline Service Worker for offline page caching without extra external sw.js requirement
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+            const swCode = `
+                const CACHE_NAME = 'kalidas-offline-v50';
+                self.addEventListener('install', event => {
+                    event.waitUntil(
+                        caches.open(CACHE_NAME).then(cache => cache.addAll(['./', './index.html']))
+                    );
+                    self.skipWaiting();
+                });
+                self.addEventListener('activate', event => {
+                    event.waitUntil(
+                        caches.keys().then(keys => Promise.all(
+                            keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
+                        ))
+                    );
+                    self.clients.claim();
+                });
+                self.addEventListener('fetch', event => {
+                    if (event.request.method !== 'GET') return;
+                    event.respondWith(
+                        caches.match(event.request).then(cached => {
+                            const networkFetch = fetch(event.request).then(res => {
+                                if (res && res.status === 200) {
+                                    const copy = res.clone();
+                                    caches.open(CACHE_NAME).then(c => c.put(event.request, copy));
+                                }
+                                return res;
+                            }).catch(() => cached);
+                            return cached || networkFetch;
+                        })
+                    );
+                });
+            `;
+            const swBlob = new Blob([swCode], { type: 'application/javascript' });
+            const swUrl = URL.createObjectURL(swBlob);
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register(swUrl).catch(() => {});
+            });
         }
     </script>
 </body>
