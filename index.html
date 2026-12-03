@@ -1347,10 +1347,17 @@
             updateNetworkBadge();
             cacheCurrentPageForOffline();
         });
-    </script>if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-    });
-}
+ window.addEventListener('load', () => {
+            updateNetworkBadge();
+            cacheCurrentPageForOffline();
+        });
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js', { scope: './' })
+                    .then(reg => console.log('SW registered:', reg.scope))
+                    .catch(err => console.log('SW error:', err));
+            });
+        }
+    </script>
 </body>
 </html>
