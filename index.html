@@ -89,15 +89,16 @@
         .invoice-brand h3 { color: #880e4f; font-size: 1.1rem; }
         .invoice-brand p { font-size: 0.78rem; color: #555; }
         .invoice-meta { font-size: 0.83rem; background: #fff5f8; padding: 8px 10px; border-radius: 8px; margin-bottom: 10px; line-height: 1.5; }
+        .invoice-offer-box { font-size: 0.83rem; background: #e8f5e9; border: 1px solid #a5d6a7; color: #1b5e20; padding: 8px 10px; border-radius: 8px; margin-bottom: 10px; }
         .invoice-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-bottom: 10px; }
         .invoice-table th, .invoice-table td { border: 1px solid #e0e0e0; padding: 6px; text-align: left; }
         .invoice-table th { background: #fce4ec; color: #880e4f; text-align: center; }
         .invoice-table td.num, .invoice-table th.num { text-align: right; }
         .invoice-table td.center { text-align: center; }
         .invoice-totals { background: #fff8e1; border: 1px solid #ffe0b2; border-radius: 8px; padding: 10px; font-size: 0.86rem; }
-        .invoice-totals div { display: flex; justify-content: space-between; margin-bottom: 4px; }
+        .invoice-totals div { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
         .invoice-totals .grand { font-weight: 800; color: #880e4f; font-size: 0.95rem; border-top: 1px solid #ffcc80; padding-top: 6px; margin-top: 4px; }
-        .balance-blank-line { display: inline-block; min-width: 110px; border-bottom: 1.5px solid #555; height: 16px; }
+        .balance-blank-line { display: inline-block; min-width: 120px; border-bottom: 1.5px solid #555; height: 16px; }
         .invoice-footer { text-align: center; font-size: 0.76rem; color: #666; margin-top: 10px; border-top: 1px dashed #ddd; padding-top: 8px; }
         .bill-actions { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
         .btn-pdf-dl { background: #0277bd; color: #fff; border: none; padding: 11px; border-radius: 8px; font-weight: 700; font-size: 0.92rem; cursor: pointer; width: 100%; }
@@ -137,6 +138,10 @@
 
                 <div style="margin-top: 15px; background: #fff8e1; padding: 12px; border-radius: 8px; border: 1px solid #ffe0b2; font-size: 0.9rem;">
                     <p><strong>एकूण: </strong><span id="orderSubtotal">0.00</span> ₹</p>
+                    <div class="form-group" style="margin-top:8px;">
+                        <label>काऊंटर ऑफर / स्कीम (Counter Offer):</label>
+                        <input type="text" id="orderCounterOffer" placeholder="उदा. 10+1 फ्री, 5% स्कीम, फ्री कोन बॉक्स">
+                    </div>
                     <div class="form-group" style="margin-top:8px;"><label>सवलत (₹):</label><input type="number" id="orderDiscount" value="0" oninput="calcTotal()"></div>
                     <div class="form-group"><label>जमा (₹):</label><input type="number" id="orderPaid" value="0" oninput="calcTotal()"></div>
                     <p><strong>नेट रक्कम: </strong><span id="orderNetTotal">0.00</span> ₹</p>
@@ -929,6 +934,7 @@
 
         function clearOrderFormQuantities() {
             document.querySelectorAll('.order-qty').forEach(input => input.value = 0);
+            document.getElementById('orderCounterOffer').value = '';
             document.getElementById('orderDiscount').value = 0;
             document.getElementById('orderPaid').value = 0;
             calcTotal();
@@ -939,6 +945,7 @@
             let route = document.getElementById('orderRoute').value;
             let shop = document.getElementById('orderShop').value;
             let date = document.getElementById('orderDate').value;
+            let offer = document.getElementById('orderCounterOffer').value.trim();
 
             if(!route) return alert('कृपया मार्ग (Route) निवडा.');
             if(!shop) return alert('कृपया दुकान (Shop) निवडा.');
@@ -952,6 +959,7 @@
             
             let order = {
                 route, shop, date, items,
+                offer,
                 subtotal: parseFloat(document.getElementById('orderSubtotal').innerText),
                 discount: parseFloat(document.getElementById('orderDiscount').value) || 0,
                 net: parseFloat(document.getElementById('orderNetTotal').innerText),
@@ -993,6 +1001,7 @@
                 };
 
                 document.getElementById('orderDate').value = o.date;
+                document.getElementById('orderCounterOffer').value = o.offer || '';
                 document.getElementById('orderDiscount').value = o.discount;
                 document.getElementById('orderPaid').value = o.paid;
 
@@ -1116,6 +1125,7 @@
                 const address = extractAddress(shopObj.details) || shopObj.route || '-';
                 const displayDate = formatDateDMY(order.date);
                 const billNo = `KAL-${displayDate.replace(/-/g, '')}-${order.id || Math.floor(Math.random() * 900 + 100)}`;
+                const offerText = (order.offer || '').trim();
 
                 let totalQty = 0;
                 const rowsHtml = (order.items || []).map((item, i) => {
@@ -1147,6 +1157,7 @@
                     phone,
                     date: order.date,
                     displayDate,
+                    offer: offerText,
                     items: order.items || [],
                     totalQty,
                     subtotal,
@@ -1155,6 +1166,10 @@
                     paid,
                     balanceBlank: true
                 };
+
+                const offerHtml = offerText
+                    ? `<div class="invoice-offer-box"><strong>🎁 काऊंटर ऑफर:</strong> ${offerText}</div>`
+                    : `<div class="invoice-offer-box"><strong>🎁 काऊंटर ऑफर:</strong> ___________________________</div>`;
 
                 document.getElementById('billPreviewContainer').innerHTML = `
                     <div id="printableInvoice" class="invoice-box">
@@ -1171,6 +1186,7 @@
                             <div><strong>मार्ग (Route):</strong> ${currentBillData.route} &nbsp;|&nbsp; <strong>पत्ता:</strong> ${address}</div>
                             <div><strong>संपर्क:</strong> ${phone}</div>
                         </div>
+                        ${offerHtml}
                         <table class="invoice-table">
                             <thead>
                                 <tr>
@@ -1321,6 +1337,8 @@
             const shopLines = wrapCanvasText(tctx, `दुकान: ${d.shopName || '-'}`, innerW - 28);
             const addrLines = wrapCanvasText(tctx, `मार्ग: ${d.route || '-'}  |  पत्ता: ${d.address || '-'}`, innerW - 28);
             const phoneLines = wrapCanvasText(tctx, `संपर्क: ${d.phone || '-'}`, innerW - 28);
+            const offerDisplay = d.offer ? `काऊंटर ऑफर: ${d.offer}` : 'काऊंटर ऑफर: ____________________________';
+            const offerLines = wrapCanvasText(tctx, offerDisplay, innerW - 28);
 
             const items = d.items || [];
             let tableRowsHeight = 0;
@@ -1333,8 +1351,9 @@
             });
 
             const metaBoxHeight = 36 + (shopLines.length + addrLines.length + phoneLines.length) * 28 + 18;
+            const offerBoxHeight = 20 + offerLines.length * 28 + 10;
             const totalsBoxHeight = 250;
-            const totalH = 140 + metaBoxHeight + 52 + tableRowsHeight + totalsBoxHeight + 90;
+            const totalH = 140 + metaBoxHeight + offerBoxHeight + 62 + tableRowsHeight + totalsBoxHeight + 90;
 
             const canvas = document.createElement('canvas');
             canvas.width = W;
@@ -1418,7 +1437,26 @@
                 ty += 28;
             });
 
-            y += metaBoxHeight + 16;
+            // Counter Offer Box
+            y += metaBoxHeight + 12;
+            ctx.fillStyle = '#e8f5e9';
+            ctx.strokeStyle = '#a5d6a7';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(pad, y, innerW, offerBoxHeight, 12);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#1b5e20';
+            ctx.font = 'bold 21px sans-serif';
+            ctx.textAlign = 'left';
+            let oy = y + 32;
+            offerLines.forEach((ln) => {
+                ctx.fillText(ln, pad + 16, oy);
+                oy += 28;
+            });
+
+            y += offerBoxHeight + 14;
             const colX = {
                 no: pad,
                 prod: pad + 68,
@@ -1563,13 +1601,15 @@
                 .map(it => `• ${it.name}: ${it.qty} x ₹${Number(it.price).toFixed(0)} = ₹${(Number(it.qty) * Number(it.price)).toFixed(2)}`)
                 .join('\n');
 
+            const offerLine = d.offer ? `🎁 *काऊंटर ऑफर:* ${d.offer}\n` : '';
+
             const whatsappText =
 `🍨 *कालिदास आईस्क्रीम - ऑर्डर बिल*
 🧾 *बिल क्र.:* ${d.billNo}
 📅 *दिनांक:* ${d.displayDate}
 🏪 *दुकान:* ${d.shopName}
 🛣️ *मार्ग:* ${d.route}
-
+${offerLine}
 *उत्पादने:*
 ${itemsSummary}
 
@@ -1637,7 +1677,7 @@ ${itemsSummary}
                         });
 
                         let html = `<h3>दिनांक: ${displayDate} चा दैनिक अहवाल</h3>`;
-                        html += '<div class="table-responsive"><table><thead><tr><th>क्र.</th><th>दुकान नाव</th><th>बिल</th><th>पत्ता</th><th>संपर्क नंबर</th>';
+                        html += '<div class="table-responsive"><table><thead><tr><th>क्र.</th><th>दुकान नाव</th><th>बिल</th><th>काऊंटर ऑफर</th><th>पत्ता</th><th>संपर्क नंबर</th>';
                         prods.forEach(p => html += `<th>${p}</th>`);
                         html += '<th>एकूण बॉक्स</th><th>नेट रक्कम</th></tr></thead><tbody>';
 
@@ -1656,8 +1696,9 @@ ${itemsSummary}
                             }
                             let phone = shopPhoneMap[o.shop] || '';
                             let addr = shopAddrMap[o.shop] || (o.route || '-');
+                            let offerCell = o.offer ? `<b>${o.offer}</b>` : '-';
 
-                            html += `<tr><td>${idx+1}</td><td><b>${o.shop}</b></td><td><button class="btn-bill" onclick="openOrderBillById(${o.id})">📄 बिल</button></td><td>${addr}</td><td>${renderCallButton(phone)}</td>`;
+                            html += `<tr><td>${idx+1}</td><td><b>${o.shop}</b></td><td><button class="btn-bill" onclick="openOrderBillById(${o.id})">📄 बिल</button></td><td>${offerCell}</td><td>${addr}</td><td>${renderCallButton(phone)}</td>`;
                             prods.forEach(p => { 
                                 html += `<td>${pMap[p] || 0}</td>`; 
                                 totals[p] += (pMap[p] || 0); 
@@ -1667,7 +1708,7 @@ ${itemsSummary}
                             grandAmt += o.net;
                         });
 
-                        html += `<tr class="total-row"><td colspan="5">एकूण (TOTAL)</td>`;
+                        html += `<tr class="total-row"><td colspan="6">एकूण (TOTAL)</td>`;
                         prods.forEach(p => { html += `<td>${totals[p]}</td>`; });
                         html += `<td><b>${grandQty}</b></td><td><b>₹${grandAmt.toFixed(2)}</b></td></tr></tbody></table></div>`;
 
@@ -1677,7 +1718,7 @@ ${itemsSummary}
                         csvContent += `"कालिदास आईस्क्रीम"\n`;
                         csvContent += `"दिनांक: ${displayDate} | रूट: ${routesList}"\n\n`;
                         
-                        let csvHeader = 'क्र.,दुकान नाव,पत्ता,संपर्क नंबर,';
+                        let csvHeader = 'क्र.,दुकान नाव,काऊंटर ऑफर,पत्ता,संपर्क नंबर,';
                         prods.forEach(p => csvHeader += `"${p}",`);
                         csvHeader += 'एकूण बॉक्स,नेट रक्कम (₹)\n';
                         csvContent += csvHeader;
@@ -1693,13 +1734,14 @@ ${itemsSummary}
                             }
                             let phone = shopPhoneMap[o.shop] || '';
                             let addr = shopAddrMap[o.shop] || (o.route || '');
+                            let offerStr = (o.offer || '').replace(/"/g, '""');
 
-                            csvContent += `"${idx + 1}","${o.shop}","${addr}","${phone}",`;
+                            csvContent += `"${idx + 1}","${o.shop}","${offerStr}","${addr}","${phone}",`;
                             prods.forEach(p => { csvContent += `"${pMap[p]}",`; });
                             csvContent += `"${rowTotalQty}","${o.net}"\n`;
                         });
 
-                        csvContent += `"","एकूण (TOTAL)","","",`;
+                        csvContent += `"","एकूण (TOTAL)","","","",`;
                         prods.forEach(p => {
                             csvContent += `"${totals[p]}",`;
                         });
@@ -1807,9 +1849,13 @@ ${itemsSummary}
                                     route: o.route || '',
                                     phone: shopPhoneMap[o.shop] || '',
                                     address: shopAddrMap[o.shop] || (o.route || ''),
+                                    offers: [],
                                     boxes: 0,
                                     net: 0
                                 };
+                            }
+                            if (o.offer && !shopAgg[o.shop].offers.includes(o.offer)) {
+                                shopAgg[o.shop].offers.push(o.offer);
                             }
                             shopAgg[o.shop].net += (parseFloat(o.net) || 0);
                             if(Array.isArray(o.items)) {
@@ -1824,11 +1870,12 @@ ${itemsSummary}
                         });
 
                         html += '<h4 style="margin-top:14px; font-size:0.92rem;">दुकानानुसार महिन्याचा तपशील (संपर्क व कॉल)</h4>';
-                        html += '<div class="table-responsive"><table><thead><tr><th>क्र.</th><th>दुकान नाव</th><th>पत्ता</th><th>संपर्क नंबर</th><th>बॉक्स</th><th>रक्कम</th></tr></thead><tbody>';
+                        html += '<div class="table-responsive"><table><thead><tr><th>क्र.</th><th>दुकान नाव</th><th>ऑफर</th><th>पत्ता</th><th>संपर्क नंबर</th><th>बॉक्स</th><th>रक्कम</th></tr></thead><tbody>';
                         shopRows.forEach((sr, idx) => {
                             html += `<tr>
                                 <td>${idx + 1}</td>
                                 <td><b>${sr.shop}</b></td>
+                                <td>${sr.offers.length ? sr.offers.join(', ') : '-'}</td>
                                 <td>${sr.address || '-'}</td>
                                 <td>${renderCallButton(sr.phone)}</td>
                                 <td>${sr.boxes}</td>
@@ -1848,9 +1895,10 @@ ${itemsSummary}
                             csvContent += `"${p}","${qty}","${val.toFixed(2)}"\n`;
                         });
                         csvContent += `\n"दुकानानुसार तपशील"\n`;
-                        csvContent += `"क्र.","दुकान नाव","पत्ता","संपर्क नंबर","एकूण बॉक्स","नेट रक्कम (₹)"\n`;
+                        csvContent += `"क्र.","दुकान नाव","काऊंटर ऑफर","पत्ता","संपर्क नंबर","एकूण बॉक्स","नेट रक्कम (₹)"\n`;
                         shopRows.forEach((sr, idx) => {
-                            csvContent += `"${idx + 1}","${sr.shop}","${sr.address}","${sr.phone}","${sr.boxes}","${sr.net.toFixed(2)}"\n`;
+                            let offStr = (sr.offers.join(', ') || '').replace(/"/g, '""');
+                            csvContent += `"${idx + 1}","${sr.shop}","${offStr}","${sr.address}","${sr.phone}","${sr.boxes}","${sr.net.toFixed(2)}"\n`;
                         });
 
                         latestReportPayload = {
