@@ -171,7 +171,7 @@
         <div id="sec-shops" class="section">
             <div class="card">
                 <h2>दुकानाची माहिती आणि व्यवस्थापन</h2>
-                <button class="btn btn-secondary" onclick="resetToDefaultShops()" style="margin-bottom: 12px;">🔄 दुकानांची संपूर्ण यादी लोड करा</button>
+                <button class="btn btn-secondary" onclick="resetToDefaultShops()" style="margin-bottom: 12px;">🔄 दुकानांची संपूर्ण यादी लोड करा (नवीन नावे सुरक्षित)</button>
                 <hr style="margin: 12px 0; border:0; border-top:1px solid #eee;">
 
                 <h2 id="shopFormTitle">दुकान जोडा / बदला</h2>
@@ -179,7 +179,7 @@
                 <div class="form-group"><label>मार्ग (Route):</label><input type="text" id="shopRoute"></div>
                 <div class="form-group"><label>दुकानाचे नाव:</label><input type="text" id="shopName"></div>
                 <div class="form-group"><label>पत्ता / संपर्क:</label><input type="text" id="shopDetails"></div>
-                <button class="btn" id="shopSaveBtn" onclick="saveShop()">दुकान सेव्ह करा</button>
+                <button class="btn" id="shopSaveBtn" onclick="saveShop()">दुकान सेव्ह करा (ऑटो-सेव्ह)</button>
                 <button class="btn btn-secondary" id="shopCancelBtn" style="display:none; margin-top:6px;" onclick="resetShopForm()">रद्द करा</button>
                 
                 <h3 style="margin-top:20px; font-size:0.95rem;">सर्व दुकानांची यादी (क्रम बदला - थेट नंबर टाका)</h3>
@@ -233,6 +233,7 @@
     <script>
         let db;
         let currentBillData = null;
+        const CUSTOM_SHOPS_STORAGE_KEY = 'kalidas_custom_shops_v52';
 
         function getBrandLogoSVGDataURI() {
             const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 140 140">
@@ -451,6 +452,60 @@
             { name: "mango cone ₹30", price: 205, image: "mango_cone_30.png" }
         ];
 
+        function getCustomShops() {
+            try {
+                const raw = localStorage.getItem(CUSTOM_SHOPS_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (_) {
+                return [];
+            }
+        }
+
+        function setCustomShops(list) {
+            try {
+                localStorage.setItem(CUSTOM_SHOPS_STORAGE_KEY, JSON.stringify(list || []));
+            } catch (_) {}
+        }
+
+        function upsertCustomShop(shopObj) {
+            if (!shopObj || !shopObj.route || !shopObj.name) return;
+            const customs = getCustomShops();
+            const idx = customs.findIndex(
+                (s) => s.route.trim().toLowerCase() === shopObj.route.trim().toLowerCase() &&
+                       s.name.trim().toLowerCase() === shopObj.name.trim().toLowerCase()
+            );
+            const cleanItem = {
+                route: shopObj.route.trim(),
+                name: shopObj.name.trim(),
+                details: (shopObj.details || '').trim()
+            };
+            if (idx >= 0) customs[idx] = cleanItem;
+            else customs.push(cleanItem);
+            setCustomShops(customs);
+        }
+
+        function removeCustomShop(route, name) {
+            const customs = getCustomShops().filter(
+                (s) => !(s.route.trim().toLowerCase() === (route || '').trim().toLowerCase() &&
+                         s.name.trim().toLowerCase() === (name || '').trim().toLowerCase())
+            );
+            setCustomShops(customs);
+        }
+
+        function getMergedShopsList() {
+            const customs = getCustomShops();
+            const merged = defaultShops.map((s) => ({ ...s }));
+            customs.forEach((cs) => {
+                const exists = merged.some(
+                    (ms) => ms.route.trim().toLowerCase() === cs.route.trim().toLowerCase() &&
+                            ms.name.trim().toLowerCase() === cs.name.trim().toLowerCase()
+                );
+                if (!exists) merged.push({ ...cs });
+            });
+            return merged;
+        }
+
         function getFallbackIconDataURI(prodName) {
             let n = (prodName || '').toLowerCase();
             let scoopColor = '#ff80ab';
@@ -563,12 +618,23 @@
             tx.objectStore('shops').getAll().onsuccess = e => {
                 let shops = e.target.result;
                 if(shops.length === 0) {
+                    const initialShops = getMergedShopsList();
                     let tx2 = db.transaction('shops', 'readwrite');
                     let store2 = tx2.objectStore('shops');
-                    defaultShops.forEach(s => store2.add(s));
+                    initialShops.forEach(s => store2.add(s));
                     tx2.oncomplete = () => { loadShops(); };
-                } else { 
-                    loadShops(); 
+                } else {
+                    // Ensure custom shops are synced into storage and DB without deleting anything
+                    shops.forEach(s => {
+                        const isDefault = defaultShops.some(
+                            (ds) => ds.route.trim().toLowerCase() === (s.route || '').trim().toLowerCase() &&
+                                    ds.name.trim().toLowerCase() === (s.name || '').trim().toLowerCase()
+                        );
+                        if (!isDefault && s.route && s.name) {
+                            upsertCustomShop(s);
+                        }
+                    });
+                    loadShops();
                 }
             };
             loadOrders();
@@ -583,12 +649,13 @@
         }
 
         function resetToDefaultShops() {
+            const mergedList = getMergedShopsList();
             let tx = db.transaction('shops', 'readwrite');
             let store = tx.objectStore('shops');
             store.clear();
-            defaultShops.forEach(s => store.add(s));
+            mergedList.forEach(s => store.add(s));
             tx.oncomplete = () => {
-                alert('सर्व दुकाने आणि रूट्स यशस्वीरित्या लोड झाले!');
+                alert('संपूर्ण दुकानांची यादी लोड झाली आणि तुमची सेव्ह केलेली नवीन नावे सुरक्षित राहिली आहेत!');
                 loadShops();
             };
         }
@@ -702,6 +769,9 @@
             let item = { route, name, details };
             if(id) item.id = parseInt(id);
 
+            // Auto-save into persistent storage so it never gets deleted
+            upsertCustomShop(item);
+
             getStore('shops', 'readwrite').put(item).onsuccess = () => {
                 resetShopForm();
                 loadShops();
@@ -719,7 +789,13 @@
 
         function deleteShop(id) {
             if(confirm("दुकान नक्की डिलीट करायचे का?")) {
-                getStore('shops', 'readwrite').delete(id).onsuccess = () => loadShops();
+                getStore('shops', 'readonly').get(id).onsuccess = e => {
+                    const existing = e.target.result;
+                    if (existing) {
+                        removeCustomShop(existing.route, existing.name);
+                    }
+                    getStore('shops', 'readwrite').delete(id).onsuccess = () => loadShops();
+                };
             }
         }
 
@@ -1062,7 +1138,6 @@
                 const net = parseFloat(order.net) || 0;
                 const paid = parseFloat(order.paid) || 0;
                 const balance = parseFloat(order.balance) || 0;
-
                 const headerLogoSrc = document.getElementById('appHeaderLogo')?.src || getBrandLogoSVGDataURI();
 
                 currentBillData = {
@@ -1136,81 +1211,328 @@
             return (name || 'Bill').replace(/[^a-zA-Z0-9\u0900-\u097F_-]+/g, '_').replace(/^_+|_+$/g, '') || 'Bill';
         }
 
-        function buildBillPDFBlob() {
+        function wrapCanvasText(ctx, text, maxWidth) {
+            const words = String(text || '').split(' ');
+            const lines = [];
+            let current = '';
+            for (const word of words) {
+                const test = current ? `${current} ${word}` : word;
+                if (ctx.measureText(test).width > maxWidth && current) {
+                    lines.push(current);
+                    current = word;
+                } else {
+                    current = test;
+                }
+            }
+            if (current) lines.push(current);
+            return lines.length ? lines : [''];
+        }
+
+        function loadLogoImageForBill() {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                const headerLogo = document.getElementById('appHeaderLogo');
+                const src = (headerLogo && headerLogo.src) ? headerLogo.src : getBrandLogoSVGDataURI();
+                const timer = setTimeout(() => {
+                    const fb = new Image();
+                    fb.onload = () => resolve(fb);
+                    fb.onerror = () => resolve(null);
+                    fb.src = getBrandLogoSVGDataURI();
+                }, 1200);
+                img.onload = () => {
+                    clearTimeout(timer);
+                    resolve(img);
+                };
+                img.onerror = () => {
+                    clearTimeout(timer);
+                    const fb = new Image();
+                    fb.onload = () => resolve(fb);
+                    fb.onerror = () => resolve(null);
+                    fb.src = getBrandLogoSVGDataURI();
+                };
+                img.src = src;
+            });
+        }
+
+        function buildJpegPdfBlobFromCanvas(canvas) {
+            const width = canvas.width;
+            const height = canvas.height;
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+            const base64 = dataUrl.split(',')[1] || '';
+            const binaryStr = atob(base64);
+            const imgBytes = new Uint8Array(binaryStr.length);
+            for (let i = 0; i < binaryStr.length; i++) {
+                imgBytes[i] = binaryStr.charCodeAt(i);
+            }
+
+            const pdfW = 595;
+            const pdfH = Math.max(400, Math.round((height / width) * pdfW));
+            const contentStream = `q\n${pdfW} 0 0 ${pdfH} 0 0 cm\n/Im1 Do\nQ\n`;
+            const enc = new TextEncoder();
+
+            const obj1Str = `1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n`;
+            const obj2Str = `2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n`;
+            const obj3Str = `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pdfW} ${pdfH}] /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`;
+            const obj4HeadStr = `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${imgBytes.length} >>\nstream\n`;
+            const obj4TailStr = `\nendstream\nendobj\n`;
+            const obj5Str = `5 0 obj\n<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream\nendobj\n`;
+
+            const part1 = enc.encode(`%PDF-1.4\n` + obj1Str + obj2Str + obj3Str + obj4HeadStr);
+            const tailStr = obj4TailStr + obj5Str;
+
+            const obj1Offset = 9;
+            const obj2Offset = obj1Offset + obj1Str.length;
+            const obj3Offset = obj2Offset + obj2Str.length;
+            const obj4Offset = obj3Offset + obj3Str.length;
+            const obj5Offset = obj4Offset + obj4HeadStr.length + imgBytes.length + obj4TailStr.length;
+            const xrefOffset = obj5Offset + obj5Str.length;
+
+            const xrefStr =
+                `xref\n0 6\n` +
+                `0000000000 65535 f \n` +
+                `${String(obj1Offset).padStart(10, '0')} 00000 n \n` +
+                `${String(obj2Offset).padStart(10, '0')} 00000 n \n` +
+                `${String(obj3Offset).padStart(10, '0')} 00000 n \n` +
+                `${String(obj4Offset).padStart(10, '0')} 00000 n \n` +
+                `${String(obj5Offset).padStart(10, '0')} 00000 n \n` +
+                `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+
+            const tailBytes = enc.encode(tailStr + xrefStr);
+            const finalBuf = new Uint8Array(part1.length + imgBytes.length + tailBytes.length);
+            finalBuf.set(part1, 0);
+            finalBuf.set(imgBytes, part1.length);
+            finalBuf.set(tailBytes, part1.length + imgBytes.length);
+
+            return new Blob([finalBuf], { type: 'application/pdf' });
+        }
+
+        async function buildBillPDFBlob() {
             if (!currentBillData) return null;
             const d = currentBillData;
+            const logoImg = await loadLogoImageForBill();
 
-            const esc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
-            const ascii = (s) => String(s ?? '').replace(/[^\x20-\x7E]/g, '?');
+            const W = 900;
+            const pad = 32;
+            const innerW = W - pad * 2;
 
-            const lines = [
-                '========================================================',
-                '           KALIDAS ICE CREAM - ORDER BILL',
-                '========================================================',
-                `Bill No : ${ascii(d.billNo)}        Date : ${ascii(d.displayDate)}`,
-                `Shop    : ${ascii(d.shopName)}`,
-                `Route   : ${ascii(d.route)}        Address : ${ascii(d.address)}`,
-                `Phone   : ${ascii(d.phone)}`,
-                '--------------------------------------------------------',
-                'No.  Product                        Rate     Qty     Amt',
-                '--------------------------------------------------------'
-            ];
+            const tempCanvas = document.createElement('canvas');
+            const tctx = tempCanvas.getContext('2d');
+            tctx.font = '600 22px sans-serif';
 
-            (d.items || []).forEach((it, idx) => {
+            const shopLines = wrapCanvasText(tctx, `दुकान: ${d.shopName || '-'}`, innerW - 28);
+            const addrLines = wrapCanvasText(tctx, `मार्ग: ${d.route || '-'}  |  पत्ता: ${d.address || '-'}`, innerW - 28);
+            const phoneLines = wrapCanvasText(tctx, `संपर्क: ${d.phone || '-'}`, innerW - 28);
+
+            const items = d.items || [];
+            let tableRowsHeight = 0;
+            const itemRowHeights = items.map((it) => {
+                tctx.font = '600 21px sans-serif';
+                const nLines = wrapCanvasText(tctx, it.name || '', 330);
+                const h = Math.max(46, nLines.length * 26 + 14);
+                tableRowsHeight += h;
+                return { nLines, h };
+            });
+
+            const metaBoxHeight = 36 + (shopLines.length + addrLines.length + phoneLines.length) * 28 + 18;
+            const totalsBoxHeight = 250;
+            const totalH = 140 + metaBoxHeight + 52 + tableRowsHeight + totalsBoxHeight + 90;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = W;
+            canvas.height = totalH;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, W, totalH);
+
+            ctx.strokeStyle = '#d81b60';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(12, 12, W - 24, totalH - 24);
+
+            const grad = ctx.createLinearGradient(pad, pad, W - pad, pad + 100);
+            grad.addColorStop(0, '#d81b60');
+            grad.addColorStop(1, '#880e4f');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.roundRect(pad, pad, innerW, 102, 14);
+            ctx.fill();
+
+            const logoCx = pad + 54;
+            const logoCy = pad + 51;
+            const logoR = 38;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(logoCx, logoCy, logoR, 0, Math.PI * 2);
+            ctx.closePath();
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.clip();
+            if (logoImg) {
+                try {
+                    ctx.drawImage(logoImg, logoCx - logoR, logoCy - logoR, logoR * 2, logoR * 2);
+                } catch (_) {}
+            }
+            ctx.restore();
+            ctx.strokeStyle = '#ffd54f';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.arc(logoCx, logoCy, logoR, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 30px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('कालिदास आईस्क्रीम (KALIDAS ICE CREAM)', pad + 106, pad + 44);
+
+            ctx.fillStyle = '#ffe0ec';
+            ctx.font = '600 20px sans-serif';
+            ctx.fillText('अधिकृत ऑर्डर बिल  •  बिल क्र.: ' + (d.billNo || ''), pad + 106, pad + 78);
+
+            let y = pad + 118;
+            ctx.fillStyle = '#fff5f8';
+            ctx.strokeStyle = '#f8bbd0';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(pad, y, innerW, metaBoxHeight, 12);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#2c3e50';
+            ctx.font = 'bold 22px sans-serif';
+            ctx.fillText(`दिनांक: ${d.displayDate || ''}`, pad + 16, y + 32);
+
+            let ty = y + 62;
+            ctx.font = 'bold 22px sans-serif';
+            shopLines.forEach((ln) => {
+                ctx.fillText(ln, pad + 16, ty);
+                ty += 28;
+            });
+
+            ctx.font = '600 21px sans-serif';
+            ctx.fillStyle = '#37474f';
+            addrLines.forEach((ln) => {
+                ctx.fillText(ln, pad + 16, ty);
+                ty += 28;
+            });
+            phoneLines.forEach((ln) => {
+                ctx.fillText(ln, pad + 16, ty);
+                ty += 28;
+            });
+
+            y += metaBoxHeight + 16;
+            const colX = {
+                no: pad,
+                prod: pad + 68,
+                rate: pad + 415,
+                qty: pad + 545,
+                amt: pad + 655
+            };
+            const colW = {
+                no: 68,
+                prod: 347,
+                rate: 130,
+                qty: 110,
+                amt: innerW - 655
+            };
+
+            ctx.fillStyle = '#880e4f';
+            ctx.fillRect(pad, y, innerW, 46);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 20px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('अ.क्र.', colX.no + colW.no / 2, y + 30);
+            ctx.textAlign = 'left';
+            ctx.fillText('उत्पादन (Product)', colX.prod + 10, y + 30);
+            ctx.textAlign = 'right';
+            ctx.fillText('दर', colX.rate + colW.rate - 10, y + 30);
+            ctx.textAlign = 'center';
+            ctx.fillText('नग', colX.qty + colW.qty / 2, y + 30);
+            ctx.textAlign = 'right';
+            ctx.fillText('रक्कम', colX.amt + colW.amt - 10, y + 30);
+
+            y += 46;
+            items.forEach((it, idx) => {
                 const qty = parseInt(it.qty) || 0;
                 const rate = parseFloat(it.price) || 0;
                 const amt = qty * rate;
-                const pName = ascii(it.name).slice(0, 26).padEnd(26, ' ');
-                const rStr = rate.toFixed(2).padStart(7, ' ');
-                const qStr = String(qty).padStart(4, ' ');
-                const aStr = amt.toFixed(2).padStart(8, ' ');
-                lines.push(`${String(idx + 1).padEnd(4, ' ')} ${pName} ${rStr} ${qStr} ${aStr}`);
+                const info = itemRowHeights[idx];
+
+                ctx.fillStyle = idx % 2 === 0 ? '#ffffff' : '#fafafa';
+                ctx.fillRect(pad, y, innerW, info.h);
+                ctx.strokeStyle = '#e0e0e0';
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(pad, y, innerW, info.h);
+
+                ctx.fillStyle = '#2c3e50';
+                ctx.font = '600 20px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(String(idx + 1), colX.no + colW.no / 2, y + 30);
+
+                ctx.textAlign = 'left';
+                info.nLines.forEach((line, lIdx) => {
+                    ctx.fillText(line, colX.prod + 10, y + 29 + lIdx * 25);
+                });
+
+                ctx.textAlign = 'right';
+                ctx.fillText(`₹${rate.toFixed(2)}`, colX.rate + colW.rate - 10, y + 30);
+
+                ctx.font = 'bold 21px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(String(qty), colX.qty + colW.qty / 2, y + 30);
+
+                ctx.textAlign = 'right';
+                ctx.fillText(`₹${amt.toFixed(2)}`, colX.amt + colW.amt - 10, y + 30);
+
+                y += info.h;
             });
 
-            lines.push('--------------------------------------------------------');
-            lines.push(`Total Qty      : ${d.totalQty}`);
-            lines.push(`Subtotal       : Rs. ${d.subtotal.toFixed(2)}`);
-            lines.push(`Discount       : Rs. ${d.discount.toFixed(2)}`);
-            lines.push(`Paid Amount    : Rs. ${d.paid.toFixed(2)}`);
-            lines.push(`NET PAYABLE    : Rs. ${d.net.toFixed(2)}`);
-            lines.push(`Balance Due    : Rs. ${d.balance.toFixed(2)}`);
-            lines.push('========================================================');
-            lines.push('   Thank you for your business - Kalidas Ice Cream');
+            y += 16;
+            ctx.fillStyle = '#fff8e1';
+            ctx.strokeStyle = '#ffcc80';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(pad, y, innerW, totalsBoxHeight, 12);
+            ctx.fill();
+            ctx.stroke();
 
-            let textStream = 'BT\n/F1 10 Tf\n36 755 Td\n14 TL\n';
-            lines.forEach((ln, idx) => {
-                if (idx === 0) textStream += `(${esc(ln)}) Tj\n`;
-                else textStream += `T* (${esc(ln)}) Tj\n`;
-            });
-            textStream += 'ET\n';
+            const drawTotalLine = (label, valStr, ly, isBold, color) => {
+                ctx.font = isBold ? 'bold 24px sans-serif' : '600 22px sans-serif';
+                ctx.fillStyle = color || '#2c3e50';
+                ctx.textAlign = 'left';
+                ctx.fillText(label, pad + 20, ly);
+                ctx.textAlign = 'right';
+                ctx.fillText(valStr, W - pad - 20, ly);
+            };
 
-            const objects = [];
-            objects.push('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
-            objects.push('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
-            objects.push('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n');
-            objects.push('4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n');
-            objects.push(`5 0 obj\n<< /Length ${textStream.length} >>\nstream\n${textStream}endstream\nendobj\n`);
+            drawTotalLine('एकूण नग / बॉक्स:', String(d.totalQty || 0), y + 38, false, '#2c3e50');
+            drawTotalLine('एकूण रक्कम (Subtotal):', `₹${Number(d.subtotal || 0).toFixed(2)}`, y + 76, false, '#2c3e50');
+            drawTotalLine('सवलत (Discount):', `₹${Number(d.discount || 0).toFixed(2)}`, y + 114, false, '#2c3e50');
+            drawTotalLine('जमा रक्कम (Paid):', `₹${Number(d.paid || 0).toFixed(2)}`, y + 152, false, '#2e7d32');
 
-            let pdf = '%PDF-1.4\n';
-            const offsets = [0];
-            for (const obj of objects) {
-                offsets.push(pdf.length);
-                pdf += obj;
-            }
-            const xrefPos = pdf.length;
-            pdf += `xref\n0 ${objects.length + 1}\n`;
-            pdf += '0000000000 65535 f \n';
-            for (let i = 1; i <= objects.length; i++) {
-                pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
-            }
-            pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+            ctx.strokeStyle = '#ffa726';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(pad + 16, y + 168);
+            ctx.lineTo(W - pad - 16, y + 168);
+            ctx.stroke();
 
-            return new Blob([pdf], { type: 'application/pdf' });
+            drawTotalLine('नेट बिल रक्कम:', `₹${Number(d.net || 0).toFixed(2)}`, y + 202, true, '#880e4f');
+            drawTotalLine('बाकी रक्कम (Balance):', `₹${Number(d.balance || 0).toFixed(2)}`, y + 236, true, '#d32f2f');
+
+            y += totalsBoxHeight + 36;
+            ctx.fillStyle = '#555555';
+            ctx.font = 'bold 20px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('धन्यवाद! कालिदास आईस्क्रीम — शुद्धता आणि विश्वास', W / 2, y);
+
+            return buildJpegPdfBlobFromCanvas(canvas);
         }
 
-        function downloadBillPDF() {
+        async function downloadBillPDF() {
             if (!currentBillData) return alert('बिल उपलब्ध नाही.');
-            const blob = buildBillPDFBlob();
+            const blob = await buildBillPDFBlob();
+            if (!blob) return alert('PDF तयार करता आले नाही.');
             const fileName = `Kalidas_Bill_${sanitizeFileName(currentBillData.shopName)}_${currentBillData.displayDate}.pdf`;
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -1224,7 +1546,8 @@
             if (!currentBillData) return alert('बिल उपलब्ध नाही.');
             const d = currentBillData;
             const fileName = `Kalidas_Bill_${sanitizeFileName(d.shopName)}_${d.displayDate}.pdf`;
-            const pdfBlob = buildBillPDFBlob();
+            const pdfBlob = await buildBillPDFBlob();
+            if (!pdfBlob) return alert('PDF तयार करता आले नाही.');
             const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
 
             const itemsSummary = (d.items || [])
@@ -1242,9 +1565,9 @@
 ${itemsSummary}
 
 📦 *एकूण नग:* ${d.totalQty}
-💰 *नेट रक्कम:* ₹${d.net.toFixed(2)}
-✅ *जमा:* ₹${d.paid.toFixed(2)}
-⏳ *बाकी:* ₹${d.balance.toFixed(2)}`;
+💰 *नेट रक्कम:* ₹${Number(d.net || 0).toFixed(2)}
+✅ *जमा:* ₹${Number(d.paid || 0).toFixed(2)}
+⏳ *बाकी:* ₹${Number(d.balance || 0).toFixed(2)}`;
 
             if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
                 try {
@@ -1266,7 +1589,7 @@ ${itemsSummary}
             a.click();
             setTimeout(() => {
                 URL.revokeObjectURL(url);
-                alert("PDF बिल डाऊनलोड झाले आहे. आता WhatsApp उघडून ती PDF फाईल थेट पाठवा.");
+                alert("रंगीत PDF बिल डाऊनलोड झाले आहे. आता WhatsApp उघडून ती PDF फाईल थेट पाठवा.");
                 window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(whatsappText)}`, "_blank");
             }, 700);
         }
@@ -1566,7 +1889,7 @@ ${itemsSummary}
         }
 
         function exportJSON() {
-            let data = {};
+            let data = { customShops: getCustomShops() };
             getStore('products', 'readonly').getAll().onsuccess = e1 => {
                 data.products = e1.target.result;
                 getStore('shops', 'readonly').getAll().onsuccess = e2 => {
@@ -1584,7 +1907,7 @@ ${itemsSummary}
         }
 
         // Cache Storage & Service Worker registration
-        const OFFLINE_CACHE_NAME = 'kalidas-page-cache-v51';
+        const OFFLINE_CACHE_NAME = 'kalidas-page-cache-v52';
 
         function updateNetworkBadge() {
             const badge = document.getElementById('netStatusBadge');
