@@ -12,6 +12,7 @@
             --secondary: #00897b; 
             --danger: #d32f2f; 
             --warning: #f57c00; 
+            --info: #1976d2;
             --bg: #f4f6f8; 
             --card-shadow: 0 4px 12px rgba(0,0,0,0.08); 
         }
@@ -35,10 +36,11 @@
         
         button.btn { background: var(--primary); color: white; border: none; padding: 12px; border-radius: 8px; font-weight: 700; width: 100%; cursor: pointer; font-size: 0.95rem; box-shadow: 0 2px 6px rgba(216,27,96,0.25); }
         button.btn-secondary { background: var(--secondary); color: white; }
-        button.btn-edit { background: var(--warning); color: white; padding: 5px 8px; font-size: 0.78rem; border: none; border-radius: 5px; cursor: pointer; margin-right: 2px; }
-        button.btn-danger { background: var(--danger); color: white; padding: 5px 8px; font-size: 0.78rem; border: none; border-radius: 5px; cursor: pointer; }
+        button.btn-edit { background: var(--warning); color: white; padding: 5px 8px; font-size: 0.78rem; border: none; border-radius: 5px; cursor: pointer; margin: 2px; }
+        button.btn-danger { background: var(--danger); color: white; padding: 5px 8px; font-size: 0.78rem; border: none; border-radius: 5px; cursor: pointer; margin: 2px; }
+        button.btn-bill { background: var(--info); color: white; padding: 5px 8px; font-size: 0.78rem; border: none; border-radius: 5px; cursor: pointer; margin: 2px; font-weight: 700; }
         button.btn-jump { background: #3f51b5; color: white; padding: 5px 8px; font-size: 0.78rem; border: none; border-radius: 5px; cursor: pointer; margin-right: 2px; }
-        button.btn-whatsapp { background: #128c7e; color: white; padding: 12px; font-size: 0.95rem; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        button.btn-whatsapp { background: #128c7e; color: white; padding: 12px; font-size: 0.95rem; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; }
         
         .call-link { display: inline-block; background: #2e7d32; color: #fff !important; text-decoration: none; padding: 4px 8px; border-radius: 5px; font-size: 0.75rem; font-weight: 700; margin-top: 3px; }
         .call-link:active { background: #1b5e20; }
@@ -74,12 +76,36 @@
         .nav-tab.active { color: var(--primary); border-top: 3px solid var(--primary); background: #fff5f8; }
         .section { display: none; }
         .section.active { display: block; }
+
+        /* Bill Modal Styles */
+        .bill-modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 2000; padding: 12px; overflow-y: auto; align-items: flex-start; justify-content: center; }
+        .bill-modal-backdrop.open { display: flex; }
+        .bill-sheet { background: #fff; width: 100%; max-width: 520px; border-radius: 14px; padding: 16px; box-shadow: 0 12px 30px rgba(0,0,0,0.3); margin: 12px auto; }
+        .bill-top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 8px; }
+        .bill-close-btn { background: #eceff1; color: #263238; border: none; border-radius: 6px; padding: 6px 12px; font-weight: 700; cursor: pointer; font-size: 0.85rem; }
+        .invoice-box { border: 2px solid #d81b60; border-radius: 10px; padding: 14px; background: #fff; }
+        .invoice-header { display: flex; align-items: center; gap: 12px; border-bottom: 2px dashed #f8bbd0; padding-bottom: 10px; margin-bottom: 10px; }
+        .invoice-logo { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; border: 2px solid #d81b60; background: #fff5f8; flex-shrink: 0; }
+        .invoice-brand h3 { color: #880e4f; font-size: 1.1rem; }
+        .invoice-brand p { font-size: 0.78rem; color: #555; }
+        .invoice-meta { font-size: 0.83rem; background: #fff5f8; padding: 8px 10px; border-radius: 8px; margin-bottom: 10px; line-height: 1.5; }
+        .invoice-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-bottom: 10px; }
+        .invoice-table th, .invoice-table td { border: 1px solid #e0e0e0; padding: 6px; text-align: left; }
+        .invoice-table th { background: #fce4ec; color: #880e4f; text-align: center; }
+        .invoice-table td.num, .invoice-table th.num { text-align: right; }
+        .invoice-table td.center { text-align: center; }
+        .invoice-totals { background: #fff8e1; border: 1px solid #ffe0b2; border-radius: 8px; padding: 10px; font-size: 0.86rem; }
+        .invoice-totals div { display: flex; justify-content: space-between; margin-bottom: 4px; }
+        .invoice-totals .grand { font-weight: 800; color: #880e4f; font-size: 0.95rem; border-top: 1px solid #ffcc80; padding-top: 6px; margin-top: 4px; }
+        .invoice-footer { text-align: center; font-size: 0.76rem; color: #666; margin-top: 10px; border-top: 1px dashed #ddd; padding-top: 8px; }
+        .bill-actions { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+        .btn-pdf-dl { background: #0277bd; color: #fff; border: none; padding: 11px; border-radius: 8px; font-weight: 700; font-size: 0.92rem; cursor: pointer; width: 100%; }
     </style>
 </head>
 <body>
     <header>
         <div class="header-left">
-            <img src="icon.png" alt="Kalidas Logo" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'100\' height=\'100\'><circle cx=\'50\' cy=\'50\' r=\'48\' fill=\'%23d81b60\'/><text x=\'50%\' y=\'55%\' font-size=\'40\' fill=\'white\' text-anchor=\'middle\' dominant-baseline=\'middle\'>K</text></svg>'">
+            <img id="appHeaderLogo" src="icon.png" alt="Kalidas Logo" onerror="this.onerror=null; this.src=getBrandLogoSVGDataURI();">
             <h1>कालिदास आईस्क्रीम ऑर्डर ॲप</h1>
         </div>
         <span id="netStatusBadge" class="net-badge">ऑनलाइन</span>
@@ -115,11 +141,11 @@
                     <p><strong>नेट रक्कम: </strong><span id="orderNetTotal">0.00</span> ₹</p>
                     <p><strong>बाकी: </strong><span id="orderBalance">0.00</span> ₹</p>
                 </div>
-                <button class="btn" id="orderSaveBtn" onclick="saveOrder()" style="margin-top: 12px;">ऑर्डर सेव्ह करा</button>
+                <button class="btn" id="orderSaveBtn" onclick="saveOrder()" style="margin-top: 12px;">ऑर्डर सेव्ह करा व बिल तयार करा</button>
                 <button class="btn btn-secondary" id="orderCancelBtn" style="display:none; margin-top:6px;" onclick="resetOrderForm()">एडिट रद्द करा</button>
             </div>
             <div class="card">
-                <h2>ऑर्डर इतिहास (तारीखनुसार फोल्डर)</h2>
+                <h2>ऑर्डर इतिहास (तारीखनुसार फोल्डर व स्वतंत्र बिले)</h2>
                 <div id="orderHistoryFolders" style="margin-top: 10px;"></div>
             </div>
         </div>
@@ -182,6 +208,21 @@
         </div>
     </div>
 
+    <!-- Shop Bill Modal -->
+    <div id="billModal" class="bill-modal-backdrop" onclick="if(event.target===this) closeBillModal()">
+        <div class="bill-sheet">
+            <div class="bill-top-bar">
+                <strong style="color:#880e4f;">🧾 दुकानाचे ऑर्डर बिल (PDF)</strong>
+                <button class="bill-close-btn" onclick="closeBillModal()">✕ बंद करा</button>
+            </div>
+            <div id="billPreviewContainer"></div>
+            <div class="bill-actions">
+                <button class="btn-whatsapp" onclick="shareBillPDFToWhatsApp()">📤 बिल PDF व्हॉट्सॲप ला पाठवा</button>
+                <button class="btn-pdf-dl" onclick="downloadBillPDF()">⬇️ PDF बिल डाऊनलोड करा</button>
+            </div>
+        </div>
+    </div>
+
     <nav class="nav-tabs">
         <button class="nav-tab active" onclick="switchTab('orders', this)">ऑर्डर्स</button>
         <button class="nav-tab" onclick="switchTab('products', this)">उत्पादने</button>
@@ -191,6 +232,18 @@
 
     <script>
         let db;
+        let currentBillData = null;
+
+        function getBrandLogoSVGDataURI() {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 140 140">
+                <circle cx="70" cy="70" r="66" fill="#ffffff" stroke="#d81b60" stroke-width="6"/>
+                <circle cx="70" cy="70" r="57" fill="none" stroke="#880e4f" stroke-width="2" stroke-dasharray="4 3"/>
+                <text x="70" y="56" font-size="22" font-family="Arial, sans-serif" font-weight="900" fill="#d81b60" text-anchor="middle">KALIDAS</text>
+                <text x="70" y="78" font-size="11" font-family="Arial, sans-serif" font-weight="700" fill="#880e4f" text-anchor="middle">ICE CREAM</text>
+                <text x="70" y="102" font-size="11" font-family="Arial, sans-serif" font-weight="700" fill="#00897b" text-anchor="middle">कालिदास</text>
+            </svg>`;
+            return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+        }
 
         const defaultShops = [
             {"route": "Banda", "name": "Nandkishor sweets Malgaon highway", "details": "Malgaon | Lokesh 73020 19 933"},
@@ -221,6 +274,7 @@
             {"route": "Banda", "name": "Sai Shraddha patradevi road Banda", "details": "aakerkar 7748844084"},
             {"route": "Banda", "name": "Deepak cold drink fish market Banda", "details": "kesarkar 9673357797"},
             {"route": "Banda", "name": "Mauli general Store, insuli ,near insuli High School", "details": "7588862554"},
+            {"route": "Dodamarg", "name": "kundekar sweets, Dodamarg opp pimpaleswar", "details": ""},
             {"route": "Dodamarg", "name": "G.G. kesarkar Degve", "details": "9 420 845 140"},
             {"route": "Dodamarg", "name": "swayambhu general Store Degve", "details": "Guru keSarkar 758 865 8179"},
             {"route": "Dodamarg", "name": "Swami Samarth ,Morgaon", "details": "uttam gawas 9405571287"},
@@ -258,7 +312,6 @@
             {"route": "Dodamarg", "name": "Patil tredars Dodamarg", "details": "Bhagirath 9860210091"},
             {"route": "Dodamarg", "name": "Nidhi cold drink ,Dodamarg", "details": ""},
             {"route": "Dodamarg", "name": "Sandesh Mhavlankar ,Dodamarg", "details": "9923119296"},
-            {"route": "Dodamarg", "name": "kundekar sweets, Dodamarg opp pimpaleswar", "details": ""},
             {"route": "Dodamarg", "name": "Sai onkar cold drink ,Aai road", "details": "Gavade 8080200441"},
             {"route": "Dodamarg", "name": "trishika hotel, Aai road", "details": "sandip gavas 8007991216"},
             {"route": "Dodamarg", "name": "mahalaxmi suprer bazar, Bus stand road, Dodamarg", "details": "shirsath 8390031813"},
@@ -405,60 +458,30 @@
             let label = 'ICE';
             let isCone = n.includes('cone');
 
-            if (n.includes('vanilla')) {
-                scoopColor = '#fff9c4';
-                drizzleColor = '#fbc02d';
-                label = 'VANILLA';
-            } else if (n.includes('butterscotch')) {
-                scoopColor = '#ffcc80';
-                drizzleColor = '#e65100';
-                label = 'B-SCOTCH';
-            } else if (n.includes('mango')) {
-                scoopColor = '#ffb300';
-                drizzleColor = '#ef6c00';
-                label = 'MANGO';
-            } else if (n.includes('pista')) {
-                scoopColor = '#a5d6a7';
-                drizzleColor = '#2e7d32';
-                label = 'PISTA';
-            } else if (n.includes('strawberry')) {
-                scoopColor = '#f48fb1';
-                drizzleColor = '#c2185b';
-                label = 'BERRY';
-            } else if (n.includes('choco')) {
-                scoopColor = '#8d6e63';
-                drizzleColor = '#3e2723';
-                label = 'CHOCO';
-            }
+            if (n.includes('vanilla')) { scoopColor = '#fff9c4'; drizzleColor = '#fbc02d'; label = 'VANILLA'; }
+            else if (n.includes('butterscotch')) { scoopColor = '#ffcc80'; drizzleColor = '#e65100'; label = 'B-SCOTCH'; }
+            else if (n.includes('mango')) { scoopColor = '#ffb300'; drizzleColor = '#ef6c00'; label = 'MANGO'; }
+            else if (n.includes('pista')) { scoopColor = '#a5d6a7'; drizzleColor = '#2e7d32'; label = 'PISTA'; }
+            else if (n.includes('strawberry')) { scoopColor = '#f48fb1'; drizzleColor = '#c2185b'; label = 'BERRY'; }
+            else if (n.includes('choco')) { scoopColor = '#8d6e63'; drizzleColor = '#3e2723'; label = 'CHOCO'; }
 
-            let svg = '';
-            if (isCone) {
-                svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+            let svg = isCone
+                ? `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
                     <rect width="120" height="120" rx="14" fill="#fff5f8"/>
                     <polygon points="42,56 78,56 60,108" fill="#d99b52" stroke="#8d5524" stroke-width="2.5"/>
-                    <line x1="48" y1="68" x2="72" y2="68" stroke="#8d5524" stroke-width="1.5"/>
-                    <line x1="52" y1="80" x2="68" y2="80" stroke="#8d5524" stroke-width="1.5"/>
-                    <line x1="55" y1="92" x2="65" y2="92" stroke="#8d5524" stroke-width="1.5"/>
                     <circle cx="60" cy="44" r="21" fill="${scoopColor}" stroke="${drizzleColor}" stroke-width="2.5"/>
-                    <ellipse cx="60" cy="54" rx="23" ry="7" fill="${scoopColor}" stroke="${drizzleColor}" stroke-width="2"/>
-                    <circle cx="60" cy="22" r="5" fill="#d32f2f"/>
                     <text x="60" y="116" font-size="10" font-family="Arial, sans-serif" font-weight="bold" fill="#880e4f" text-anchor="middle">${label} CONE</text>
-                </svg>`;
-            } else {
-                svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+                </svg>`
+                : `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
                     <rect width="120" height="120" rx="14" fill="#fff5f8"/>
                     <circle cx="60" cy="52" r="26" fill="${scoopColor}" stroke="${drizzleColor}" stroke-width="2.5"/>
                     <rect x="42" y="64" width="36" height="32" rx="4" fill="#d81b60"/>
                     <text x="60" y="112" font-size="11" font-family="Arial, sans-serif" font-weight="bold" fill="#880e4f" text-anchor="middle">${label}</text>
                 </svg>`;
-            }
             return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
         }
 
-        let latestReportPayload = {
-            displayDate: '',
-            csvText: ''
-        };
+        let latestReportPayload = { displayDate: '', csvText: '' };
 
         // Database version permanently fixed to 50 to preserve existing data
         const req = indexedDB.open("KalidasIceCreamDB", 50);
@@ -864,16 +887,17 @@
             if(editId) {
                 order.id = parseInt(editId);
                 getStore('orders', 'readwrite').put(order).onsuccess = () => {
-                    alert('ऑर्डर यशस्वीरित्या अपडेट झाली!');
                     resetOrderForm();
                     loadOrders();
+                    openShopBillByOrder(order);
                 };
             } else {
-                getStore('orders', 'readwrite').add(order).onsuccess = () => {
-                    alert('ऑर्डर यशस्वी सेव्ह झाली!');
+                getStore('orders', 'readwrite').add(order).onsuccess = e => {
+                    order.id = e.target.result;
                     loadOrders();
                     document.getElementById('orderShop').value = '';
                     clearOrderFormQuantities();
+                    openShopBillByOrder(order);
                 };
             }
         }
@@ -907,7 +931,7 @@
 
                 calcTotal();
                 document.getElementById('orderFormTitle').innerText = "ऑर्डर एडिट करा";
-                document.getElementById('orderSaveBtn').innerText = "अपडेट करा";
+                document.getElementById('orderSaveBtn').innerText = "अपडेट करा व बिल तयार करा";
                 document.getElementById('orderCancelBtn').style.display = "block";
                 
                 window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -926,7 +950,7 @@
         function resetOrderForm() {
             document.getElementById('editingOrderId').value = '';
             document.getElementById('orderFormTitle').innerText = "नवीन ऑर्डर नोंदवा";
-            document.getElementById('orderSaveBtn').innerText = "ऑर्डर सेव्ह करा";
+            document.getElementById('orderSaveBtn').innerText = "ऑर्डर सेव्ह करा व बिल तयार करा";
             document.getElementById('orderCancelBtn').style.display = "none";
             document.getElementById('orderShop').value = '';
             clearOrderFormQuantities();
@@ -971,7 +995,7 @@
                                 <div class="folder-content">
                                     <div class="table-responsive">
                                         <table>
-                                            <tr><th>दुकान</th><th>नेट रक्कम</th><th>बाकी</th><th>कृती</th></tr>
+                                            <tr><th>दुकान</th><th>नेट रक्कम</th><th>बाकी</th><th>बिल व कृती</th></tr>
                         `;
                         dateOrders.forEach(o => {
                             html += `<tr>
@@ -979,6 +1003,7 @@
                                 <td>₹${o.net}</td>
                                 <td>₹${o.balance}</td>
                                 <td>
+                                    <button class="btn-bill" onclick="openOrderBillById(${o.id})">📄 PDF बिल</button>
                                     <button class="btn-edit" onclick="editOrder(${o.id})">एडिट</button>
                                     <button class="btn-danger" onclick="deleteOrder(${o.id})">डिलीट</button>
                                 </td>
@@ -994,6 +1019,256 @@
         function toggleFolder(header) {
             let content = header.nextElementSibling;
             content.classList.toggle('open');
+        }
+
+        /* ================= AUTOMATIC SHOP PDF BILL & WHATSAPP ================= */
+        function openOrderBillById(orderId) {
+            getStore('orders', 'readonly').get(orderId).onsuccess = e => {
+                if (e.target.result) {
+                    openShopBillByOrder(e.target.result);
+                }
+            };
+        }
+
+        function openShopBillByOrder(order) {
+            getStore('shops', 'readonly').getAll().onsuccess = e => {
+                const shops = e.target.result || [];
+                const shopObj = shops.find(s => s.name === order.shop && (!order.route || s.route === order.route))
+                    || shops.find(s => s.name === order.shop)
+                    || { route: order.route || '-', name: order.shop, details: '' };
+
+                const phone = extractPhoneNumbers(shopObj.details) || '-';
+                const address = extractAddress(shopObj.details) || shopObj.route || '-';
+                const displayDate = formatDateDMY(order.date);
+                const billNo = `KAL-${displayDate.replace(/-/g, '')}-${order.id || Math.floor(Math.random() * 900 + 100)}`;
+
+                let totalQty = 0;
+                const rowsHtml = (order.items || []).map((item, i) => {
+                    const qty = parseInt(item.qty) || 0;
+                    const rate = parseFloat(item.price) || 0;
+                    const amount = qty * rate;
+                    totalQty += qty;
+                    return `<tr>
+                        <td class="center">${i + 1}</td>
+                        <td>${item.name}</td>
+                        <td class="num">₹${rate.toFixed(2)}</td>
+                        <td class="center"><b>${qty}</b></td>
+                        <td class="num"><b>₹${amount.toFixed(2)}</b></td>
+                    </tr>`;
+                }).join('');
+
+                const subtotal = parseFloat(order.subtotal) || 0;
+                const discount = parseFloat(order.discount) || 0;
+                const net = parseFloat(order.net) || 0;
+                const paid = parseFloat(order.paid) || 0;
+                const balance = parseFloat(order.balance) || 0;
+
+                const headerLogoSrc = document.getElementById('appHeaderLogo')?.src || getBrandLogoSVGDataURI();
+
+                currentBillData = {
+                    billNo,
+                    orderId: order.id || '',
+                    shopName: order.shop,
+                    route: order.route || shopObj.route || '-',
+                    address,
+                    phone,
+                    date: order.date,
+                    displayDate,
+                    items: order.items || [],
+                    totalQty,
+                    subtotal,
+                    discount,
+                    net,
+                    paid,
+                    balance
+                };
+
+                document.getElementById('billPreviewContainer').innerHTML = `
+                    <div id="printableInvoice" class="invoice-box">
+                        <div class="invoice-header">
+                            <img src="${headerLogoSrc}" alt="कालिदास आईस्क्रीम लोगो" class="invoice-logo" onerror="this.onerror=null; this.src=getBrandLogoSVGDataURI();">
+                            <div class="invoice-brand">
+                                <h3>कालिदास आईस्क्रीम (KALIDAS ICE CREAM)</h3>
+                                <p>अधिकृत ऑर्डर बिल / INVOICE</p>
+                            </div>
+                        </div>
+                        <div class="invoice-meta">
+                            <div><strong>बिल क्र.:</strong> ${billNo} &nbsp;|&nbsp; <strong>दिनांक:</strong> ${displayDate}</div>
+                            <div><strong>दुकान:</strong> ${order.shop}</div>
+                            <div><strong>मार्ग (Route):</strong> ${currentBillData.route} &nbsp;|&nbsp; <strong>पत्ता:</strong> ${address}</div>
+                            <div><strong>संपर्क:</strong> ${phone}</div>
+                        </div>
+                        <table class="invoice-table">
+                            <thead>
+                                <tr>
+                                    <th>अ.क्र.</th>
+                                    <th>उत्पादन (Product)</th>
+                                    <th class="num">दर</th>
+                                    <th>नग/बॉक्स</th>
+                                    <th class="num">रक्कम</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rowsHtml}</tbody>
+                        </table>
+                        <div class="invoice-totals">
+                            <div><span>एकूण नग / बॉक्स:</span><strong>${totalQty}</strong></div>
+                            <div><span>एकूण रक्कम (Subtotal):</span><span>₹${subtotal.toFixed(2)}</span></div>
+                            <div><span>सवलत (Discount):</span><span>₹${discount.toFixed(2)}</span></div>
+                            <div><span>जमा रक्कम (Paid):</span><span>₹${paid.toFixed(2)}</span></div>
+                            <div class="grand"><span>नेट बिल रक्कम:</span><span>₹${net.toFixed(2)}</span></div>
+                            <div><span>बाकी रक्कम (Balance):</span><strong>₹${balance.toFixed(2)}</strong></div>
+                        </div>
+                        <div class="invoice-footer">
+                            धन्यवाद! कालिदास आईस्क्रीम — शुद्धता आणि विश्वास
+                        </div>
+                    </div>
+                `;
+
+                document.getElementById('billModal').classList.add('open');
+            };
+        }
+
+        function closeBillModal() {
+            document.getElementById('billModal').classList.remove('open');
+        }
+
+        function sanitizeFileName(name) {
+            return (name || 'Bill').replace(/[^a-zA-Z0-9\u0900-\u097F_-]+/g, '_').replace(/^_+|_+$/g, '') || 'Bill';
+        }
+
+        function buildBillPDFBlob() {
+            if (!currentBillData) return null;
+            const d = currentBillData;
+
+            const esc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+            const ascii = (s) => String(s ?? '').replace(/[^\x20-\x7E]/g, '?');
+
+            const lines = [
+                '========================================================',
+                '           KALIDAS ICE CREAM - ORDER BILL',
+                '========================================================',
+                `Bill No : ${ascii(d.billNo)}        Date : ${ascii(d.displayDate)}`,
+                `Shop    : ${ascii(d.shopName)}`,
+                `Route   : ${ascii(d.route)}        Address : ${ascii(d.address)}`,
+                `Phone   : ${ascii(d.phone)}`,
+                '--------------------------------------------------------',
+                'No.  Product                        Rate     Qty     Amt',
+                '--------------------------------------------------------'
+            ];
+
+            (d.items || []).forEach((it, idx) => {
+                const qty = parseInt(it.qty) || 0;
+                const rate = parseFloat(it.price) || 0;
+                const amt = qty * rate;
+                const pName = ascii(it.name).slice(0, 26).padEnd(26, ' ');
+                const rStr = rate.toFixed(2).padStart(7, ' ');
+                const qStr = String(qty).padStart(4, ' ');
+                const aStr = amt.toFixed(2).padStart(8, ' ');
+                lines.push(`${String(idx + 1).padEnd(4, ' ')} ${pName} ${rStr} ${qStr} ${aStr}`);
+            });
+
+            lines.push('--------------------------------------------------------');
+            lines.push(`Total Qty      : ${d.totalQty}`);
+            lines.push(`Subtotal       : Rs. ${d.subtotal.toFixed(2)}`);
+            lines.push(`Discount       : Rs. ${d.discount.toFixed(2)}`);
+            lines.push(`Paid Amount    : Rs. ${d.paid.toFixed(2)}`);
+            lines.push(`NET PAYABLE    : Rs. ${d.net.toFixed(2)}`);
+            lines.push(`Balance Due    : Rs. ${d.balance.toFixed(2)}`);
+            lines.push('========================================================');
+            lines.push('   Thank you for your business - Kalidas Ice Cream');
+
+            let textStream = 'BT\n/F1 10 Tf\n36 755 Td\n14 TL\n';
+            lines.forEach((ln, idx) => {
+                if (idx === 0) textStream += `(${esc(ln)}) Tj\n`;
+                else textStream += `T* (${esc(ln)}) Tj\n`;
+            });
+            textStream += 'ET\n';
+
+            const objects = [];
+            objects.push('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+            objects.push('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+            objects.push('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n');
+            objects.push('4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n');
+            objects.push(`5 0 obj\n<< /Length ${textStream.length} >>\nstream\n${textStream}endstream\nendobj\n`);
+
+            let pdf = '%PDF-1.4\n';
+            const offsets = [0];
+            for (const obj of objects) {
+                offsets.push(pdf.length);
+                pdf += obj;
+            }
+            const xrefPos = pdf.length;
+            pdf += `xref\n0 ${objects.length + 1}\n`;
+            pdf += '0000000000 65535 f \n';
+            for (let i = 1; i <= objects.length; i++) {
+                pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+            }
+            pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+
+            return new Blob([pdf], { type: 'application/pdf' });
+        }
+
+        function downloadBillPDF() {
+            if (!currentBillData) return alert('बिल उपलब्ध नाही.');
+            const blob = buildBillPDFBlob();
+            const fileName = `Kalidas_Bill_${sanitizeFileName(currentBillData.shopName)}_${currentBillData.displayDate}.pdf`;
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+        }
+
+        async function shareBillPDFToWhatsApp() {
+            if (!currentBillData) return alert('बिल उपलब्ध नाही.');
+            const d = currentBillData;
+            const fileName = `Kalidas_Bill_${sanitizeFileName(d.shopName)}_${d.displayDate}.pdf`;
+            const pdfBlob = buildBillPDFBlob();
+            const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+
+            const itemsSummary = (d.items || [])
+                .map(it => `• ${it.name}: ${it.qty} x ₹${Number(it.price).toFixed(0)} = ₹${(Number(it.qty) * Number(it.price)).toFixed(2)}`)
+                .join('\n');
+
+            const whatsappText =
+`🍨 *कालिदास आईस्क्रीम - ऑर्डर बिल*
+🧾 *बिल क्र.:* ${d.billNo}
+📅 *दिनांक:* ${d.displayDate}
+🏪 *दुकान:* ${d.shopName}
+🛣️ *मार्ग:* ${d.route}
+
+*उत्पादने:*
+${itemsSummary}
+
+📦 *एकूण नग:* ${d.totalQty}
+💰 *नेट रक्कम:* ₹${d.net.toFixed(2)}
+✅ *जमा:* ₹${d.paid.toFixed(2)}
+⏳ *बाकी:* ₹${d.balance.toFixed(2)}`;
+
+            if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+                try {
+                    await navigator.share({
+                        title: `बिल - ${d.shopName}`,
+                        text: whatsappText,
+                        files: [pdfFile]
+                    });
+                    return;
+                } catch (err) {
+                    if (err.name === 'AbortError') return;
+                }
+            }
+
+            const url = URL.createObjectURL(pdfBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            a.click();
+            setTimeout(() => {
+                URL.revokeObjectURL(url);
+                alert("PDF बिल डाऊनलोड झाले आहे. आता WhatsApp उघडून ती PDF फाईल थेट पाठवा.");
+                window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(whatsappText)}`, "_blank");
+            }, 700);
         }
 
         function generateDateReport() {
@@ -1030,7 +1305,7 @@
                         });
 
                         let html = `<h3>दिनांक: ${displayDate} चा दैनिक अहवाल</h3>`;
-                        html += '<div class="table-responsive"><table><thead><tr><th>क्र.</th><th>दुकान नाव</th><th>पत्ता</th><th>संपर्क नंबर</th>';
+                        html += '<div class="table-responsive"><table><thead><tr><th>क्र.</th><th>दुकान नाव</th><th>बिल</th><th>पत्ता</th><th>संपर्क नंबर</th>';
                         prods.forEach(p => html += `<th>${p}</th>`);
                         html += '<th>एकूण बॉक्स</th><th>नेट रक्कम</th></tr></thead><tbody>';
 
@@ -1050,7 +1325,7 @@
                             let phone = shopPhoneMap[o.shop] || '';
                             let addr = shopAddrMap[o.shop] || (o.route || '-');
 
-                            html += `<tr><td>${idx+1}</td><td><b>${o.shop}</b></td><td>${addr}</td><td>${renderCallButton(phone)}</td>`;
+                            html += `<tr><td>${idx+1}</td><td><b>${o.shop}</b></td><td><button class="btn-bill" onclick="openOrderBillById(${o.id})">📄 बिल</button></td><td>${addr}</td><td>${renderCallButton(phone)}</td>`;
                             prods.forEach(p => { 
                                 html += `<td>${pMap[p] || 0}</td>`; 
                                 totals[p] += (pMap[p] || 0); 
@@ -1060,7 +1335,7 @@
                             grandAmt += o.net;
                         });
 
-                        html += `<tr class="total-row"><td colspan="4">एकूण (TOTAL)</td>`;
+                        html += `<tr class="total-row"><td colspan="5">एकूण (TOTAL)</td>`;
                         prods.forEach(p => { html += `<td>${totals[p]}</td>`; });
                         html += `<td><b>${grandQty}</b></td><td><b>₹${grandAmt.toFixed(2)}</b></td></tr></tbody></table></div>`;
 
@@ -1308,8 +1583,8 @@
             };
         }
 
-        // Cache Storage & Network Status helper for offline availability
-        const OFFLINE_CACHE_NAME = 'kalidas-page-cache-v50';
+        // Cache Storage & Service Worker registration
+        const OFFLINE_CACHE_NAME = 'kalidas-page-cache-v51';
 
         function updateNetworkBadge() {
             const badge = document.getElementById('netStatusBadge');
@@ -1346,18 +1621,10 @@
         window.addEventListener('load', () => {
             updateNetworkBadge();
             cacheCurrentPageForOffline();
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+            }
         });
- window.addEventListener('load', () => {
-            updateNetworkBadge();
-            cacheCurrentPageForOffline();
-        });
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js', { scope: './' })
-                    .then(reg => console.log('SW registered:', reg.scope))
-                    .catch(err => console.log('SW error:', err));
-            });
-        }
     </script>
 </body>
 </html>
