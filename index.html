@@ -97,6 +97,7 @@
         .invoice-totals { background: #fff8e1; border: 1px solid #ffe0b2; border-radius: 8px; padding: 10px; font-size: 0.86rem; }
         .invoice-totals div { display: flex; justify-content: space-between; margin-bottom: 4px; }
         .invoice-totals .grand { font-weight: 800; color: #880e4f; font-size: 0.95rem; border-top: 1px solid #ffcc80; padding-top: 6px; margin-top: 4px; }
+        .balance-blank-line { display: inline-block; min-width: 110px; border-bottom: 1.5px solid #555; height: 16px; }
         .invoice-footer { text-align: center; font-size: 0.76rem; color: #666; margin-top: 10px; border-top: 1px dashed #ddd; padding-top: 8px; }
         .bill-actions { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
         .btn-pdf-dl { background: #0277bd; color: #fff; border: none; padding: 11px; border-radius: 8px; font-weight: 700; font-size: 0.92rem; cursor: pointer; width: 100%; }
@@ -624,7 +625,6 @@
                     initialShops.forEach(s => store2.add(s));
                     tx2.oncomplete = () => { loadShops(); };
                 } else {
-                    // Ensure custom shops are synced into storage and DB without deleting anything
                     shops.forEach(s => {
                         const isDefault = defaultShops.some(
                             (ds) => ds.route.trim().toLowerCase() === (s.route || '').trim().toLowerCase() &&
@@ -769,7 +769,6 @@
             let item = { route, name, details };
             if(id) item.id = parseInt(id);
 
-            // Auto-save into persistent storage so it never gets deleted
             upsertCustomShop(item);
 
             getStore('shops', 'readwrite').put(item).onsuccess = () => {
@@ -1137,7 +1136,6 @@
                 const discount = parseFloat(order.discount) || 0;
                 const net = parseFloat(order.net) || 0;
                 const paid = parseFloat(order.paid) || 0;
-                const balance = parseFloat(order.balance) || 0;
                 const headerLogoSrc = document.getElementById('appHeaderLogo')?.src || getBrandLogoSVGDataURI();
 
                 currentBillData = {
@@ -1155,7 +1153,7 @@
                     discount,
                     net,
                     paid,
-                    balance
+                    balanceBlank: true
                 };
 
                 document.getElementById('billPreviewContainer').innerHTML = `
@@ -1191,7 +1189,7 @@
                             <div><span>सवलत (Discount):</span><span>₹${discount.toFixed(2)}</span></div>
                             <div><span>जमा रक्कम (Paid):</span><span>₹${paid.toFixed(2)}</span></div>
                             <div class="grand"><span>नेट बिल रक्कम:</span><span>₹${net.toFixed(2)}</span></div>
-                            <div><span>बाकी रक्कम (Balance):</span><strong>₹${balance.toFixed(2)}</strong></div>
+                            <div><span>बाकी रक्कम (Balance):</span><span class="balance-blank-line"></span></div>
                         </div>
                         <div class="invoice-footer">
                             धन्यवाद! कालिदास आईस्क्रीम — शुद्धता आणि विश्वास
@@ -1518,7 +1516,18 @@
             ctx.stroke();
 
             drawTotalLine('नेट बिल रक्कम:', `₹${Number(d.net || 0).toFixed(2)}`, y + 202, true, '#880e4f');
-            drawTotalLine('बाकी रक्कम (Balance):', `₹${Number(d.balance || 0).toFixed(2)}`, y + 236, true, '#d32f2f');
+
+            // Balance column left blank (no amount printed)
+            ctx.font = 'bold 24px sans-serif';
+            ctx.fillStyle = '#2c3e50';
+            ctx.textAlign = 'left';
+            ctx.fillText('बाकी रक्कम (Balance):', pad + 20, y + 236);
+            ctx.strokeStyle = '#555555';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(W - pad - 180, y + 238);
+            ctx.lineTo(W - pad - 20, y + 238);
+            ctx.stroke();
 
             y += totalsBoxHeight + 36;
             ctx.fillStyle = '#555555';
@@ -1567,7 +1576,7 @@ ${itemsSummary}
 📦 *एकूण नग:* ${d.totalQty}
 💰 *नेट रक्कम:* ₹${Number(d.net || 0).toFixed(2)}
 ✅ *जमा:* ₹${Number(d.paid || 0).toFixed(2)}
-⏳ *बाकी:* ₹${Number(d.balance || 0).toFixed(2)}`;
+⏳ *बाकी:* `;
 
             if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
                 try {
