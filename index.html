@@ -252,6 +252,49 @@
             return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
         }
 
+        function drawColoredKalidasLogo(ctx, cx, cy, r) {
+            ctx.save();
+            // Outer white circle with vibrant pink/magenta border
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#ff80ab';
+            ctx.stroke();
+
+            // Inner decorative ring
+            ctx.beginPath();
+            ctx.arc(cx, cy, r - 6, 0, Math.PI * 2);
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = '#d81b60';
+            ctx.stroke();
+
+            // Brand text in rich colors
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#d81b60';
+            ctx.font = `900 ${Math.round(r * 0.34)}px Arial, sans-serif`;
+            ctx.fillText('KALIDAS', cx, cy - r * 0.14);
+
+            ctx.fillStyle = '#880e4f';
+            ctx.font = `700 ${Math.round(r * 0.19)}px Arial, sans-serif`;
+            ctx.fillText('ICE CREAM', cx, cy + r * 0.16);
+
+            // Colored badge pill at bottom
+            const badgeW = r * 1.15;
+            const badgeH = r * 0.32;
+            ctx.fillStyle = '#00897b';
+            ctx.beginPath();
+            ctx.roundRect(cx - badgeW / 2, cy + r * 0.28, badgeW, badgeH, badgeH / 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `700 ${Math.round(r * 0.18)}px sans-serif`;
+            ctx.fillText('कालिदास', cx, cy + r * 0.50);
+
+            ctx.restore();
+        }
+
         const defaultShops = [
             {"route": "Banda", "name": "Nandkishor sweets Malgaon highway", "details": "Malgaon | Lokesh 73020 19 933"},
             {"route": "Banda", "name": "hotel Laxmi Narayan,Malgaon bazar", "details": "Malgaon bazar | 9022 312 374"},
@@ -1242,37 +1285,10 @@
             return lines.length ? lines : [''];
         }
 
-        function loadLogoImageForBill() {
-            return new Promise((resolve) => {
-                const img = new Image();
-                img.crossOrigin = 'anonymous';
-                const headerLogo = document.getElementById('appHeaderLogo');
-                const src = (headerLogo && headerLogo.src) ? headerLogo.src : getBrandLogoSVGDataURI();
-                const timer = setTimeout(() => {
-                    const fb = new Image();
-                    fb.onload = () => resolve(fb);
-                    fb.onerror = () => resolve(null);
-                    fb.src = getBrandLogoSVGDataURI();
-                }, 1200);
-                img.onload = () => {
-                    clearTimeout(timer);
-                    resolve(img);
-                };
-                img.onerror = () => {
-                    clearTimeout(timer);
-                    const fb = new Image();
-                    fb.onload = () => resolve(fb);
-                    fb.onerror = () => resolve(null);
-                    fb.src = getBrandLogoSVGDataURI();
-                };
-                img.src = src;
-            });
-        }
-
         function buildJpegPdfBlobFromCanvas(canvas) {
             const width = canvas.width;
             const height = canvas.height;
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.94);
             const base64 = dataUrl.split(',')[1] || '';
             const binaryStr = atob(base64);
             const imgBytes = new Uint8Array(binaryStr.length);
@@ -1324,7 +1340,6 @@
         async function buildBillPDFBlob() {
             if (!currentBillData) return null;
             const d = currentBillData;
-            const logoImg = await loadLogoImageForBill();
 
             const W = 900;
             const pad = 32;
@@ -1360,14 +1375,18 @@
             canvas.height = totalH;
             const ctx = canvas.getContext('2d');
 
+            // Crisp white background with pink invoice frame matching app bill
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, W, totalH);
 
             ctx.strokeStyle = '#d81b60';
             ctx.lineWidth = 6;
-            ctx.strokeRect(12, 12, W - 24, totalH - 24);
+            ctx.beginPath();
+            ctx.roundRect(12, 12, W - 24, totalH - 24, 18);
+            ctx.stroke();
 
-            const grad = ctx.createLinearGradient(pad, pad, W - pad, pad + 100);
+            // Colored Header Banner
+            const grad = ctx.createLinearGradient(pad, pad, W - pad, pad + 102);
             grad.addColorStop(0, '#d81b60');
             grad.addColorStop(1, '#880e4f');
             ctx.fillStyle = grad;
@@ -1375,37 +1394,22 @@
             ctx.roundRect(pad, pad, innerW, 102, 14);
             ctx.fill();
 
-            const logoCx = pad + 54;
+            // Guaranteed colored logo on canvas
+            const logoCx = pad + 56;
             const logoCy = pad + 51;
-            const logoR = 38;
-            ctx.save();
-            ctx.beginPath();
-            ctx.arc(logoCx, logoCy, logoR, 0, Math.PI * 2);
-            ctx.closePath();
-            ctx.fillStyle = '#ffffff';
-            ctx.fill();
-            ctx.clip();
-            if (logoImg) {
-                try {
-                    ctx.drawImage(logoImg, logoCx - logoR, logoCy - logoR, logoR * 2, logoR * 2);
-                } catch (_) {}
-            }
-            ctx.restore();
-            ctx.strokeStyle = '#ffd54f';
-            ctx.lineWidth = 3.5;
-            ctx.beginPath();
-            ctx.arc(logoCx, logoCy, logoR, 0, Math.PI * 2);
-            ctx.stroke();
+            const logoR = 40;
+            drawColoredKalidasLogo(ctx, logoCx, logoCy, logoR);
 
             ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 30px sans-serif';
+            ctx.font = 'bold 29px sans-serif';
             ctx.textAlign = 'left';
-            ctx.fillText('कालिदास आईस्क्रीम (KALIDAS ICE CREAM)', pad + 106, pad + 44);
+            ctx.fillText('कालिदास आईस्क्रीम (KALIDAS ICE CREAM)', pad + 110, pad + 43);
 
             ctx.fillStyle = '#ffe0ec';
-            ctx.font = '600 20px sans-serif';
-            ctx.fillText('अधिकृत ऑर्डर बिल  •  बिल क्र.: ' + (d.billNo || ''), pad + 106, pad + 78);
+            ctx.font = '600 19px sans-serif';
+            ctx.fillText('अधिकृत ऑर्डर बिल  •  बिल क्र.: ' + (d.billNo || ''), pad + 110, pad + 78);
 
+            // Meta Box (pink tint matching .invoice-meta)
             let y = pad + 118;
             ctx.fillStyle = '#fff5f8';
             ctx.strokeStyle = '#f8bbd0';
@@ -1415,12 +1419,13 @@
             ctx.fill();
             ctx.stroke();
 
-            ctx.fillStyle = '#2c3e50';
+            ctx.fillStyle = '#880e4f';
             ctx.font = 'bold 22px sans-serif';
             ctx.fillText(`दिनांक: ${d.displayDate || ''}`, pad + 16, y + 32);
 
             let ty = y + 62;
             ctx.font = 'bold 22px sans-serif';
+            ctx.fillStyle = '#2c3e50';
             shopLines.forEach((ln) => {
                 ctx.fillText(ln, pad + 16, ty);
                 ty += 28;
@@ -1437,7 +1442,7 @@
                 ty += 28;
             });
 
-            // Counter Offer Box
+            // Counter Offer Box (green tint matching .invoice-offer-box)
             y += metaBoxHeight + 12;
             ctx.fillStyle = '#e8f5e9';
             ctx.strokeStyle = '#a5d6a7';
@@ -1456,6 +1461,7 @@
                 oy += 28;
             });
 
+            // Items Table
             y += offerBoxHeight + 14;
             const colX = {
                 no: pad,
@@ -1472,9 +1478,13 @@
                 amt: innerW - 655
             };
 
-            ctx.fillStyle = '#880e4f';
+            ctx.fillStyle = '#fce4ec';
             ctx.fillRect(pad, y, innerW, 46);
-            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#f48fb1';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(pad, y, innerW, 46);
+
+            ctx.fillStyle = '#880e4f';
             ctx.font = 'bold 20px sans-serif';
             ctx.textAlign = 'center';
             ctx.fillText('अ.क्र.', colX.no + colW.no / 2, y + 30);
@@ -1494,7 +1504,7 @@
                 const amt = qty * rate;
                 const info = itemRowHeights[idx];
 
-                ctx.fillStyle = idx % 2 === 0 ? '#ffffff' : '#fafafa';
+                ctx.fillStyle = idx % 2 === 0 ? '#ffffff' : '#fffafc';
                 ctx.fillRect(pad, y, innerW, info.h);
                 ctx.strokeStyle = '#e0e0e0';
                 ctx.lineWidth = 1.5;
@@ -1523,9 +1533,10 @@
                 y += info.h;
             });
 
+            // Totals Box (warm yellow tint matching .invoice-totals)
             y += 16;
             ctx.fillStyle = '#fff8e1';
-            ctx.strokeStyle = '#ffcc80';
+            ctx.strokeStyle = '#ffe0b2';
             ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.roundRect(pad, y, innerW, totalsBoxHeight, 12);
@@ -1546,7 +1557,7 @@
             drawTotalLine('सवलत (Discount):', `₹${Number(d.discount || 0).toFixed(2)}`, y + 114, false, '#2c3e50');
             drawTotalLine('जमा रक्कम (Paid):', `₹${Number(d.paid || 0).toFixed(2)}`, y + 152, false, '#2e7d32');
 
-            ctx.strokeStyle = '#ffa726';
+            ctx.strokeStyle = '#ffcc80';
             ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.moveTo(pad + 16, y + 168);
@@ -1568,7 +1579,7 @@
             ctx.stroke();
 
             y += totalsBoxHeight + 36;
-            ctx.fillStyle = '#555555';
+            ctx.fillStyle = '#666666';
             ctx.font = 'bold 20px sans-serif';
             ctx.textAlign = 'center';
             ctx.fillText('धन्यवाद! कालिदास आईस्क्रीम — शुद्धता आणि विश्वास', W / 2, y);
