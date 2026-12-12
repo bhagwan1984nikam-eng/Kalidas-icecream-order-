@@ -47,6 +47,8 @@
         .call-link:active { background: #1b5e20; }
         .summary-box { background: #fff8e1; border: 1px solid #ffe0b2; border-radius: 8px; padding: 12px; margin-bottom: 12px; font-size: 0.88rem; }
         .offer-banner { background: #e8f5e9; border: 1px solid #a5d6a7; color: #1b5e20; border-radius: 8px; padding: 8px 10px; font-size: 0.82rem; margin-bottom: 10px; }
+        .route-report-card { border: 1.5px solid #f8bbd0; border-radius: 10px; padding: 12px; margin-top: 14px; background: #fff9fb; }
+        .route-report-card h4 { color: #880e4f; font-size: 0.96rem; margin-bottom: 6px; }
 
         .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 10px; }
         .product-card { display: flex; align-items: center; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px; gap: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.03); }
@@ -62,7 +64,7 @@
         .counter-box input { width: 42px; text-align: center; padding: 4px; font-size: 0.95rem; border: 1px solid #cbd5e0; border-radius: 6px; font-weight: bold; }
 
         .folder-group { border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 8px; background: #fff; overflow: hidden; }
-        .folder-header { background: #edf2f7; padding: 10px 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-size: 0.88rem; color: #2d3748; }
+        .folder-header { background: #edf2f7; padding: 10px 12px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-size: 0.88rem; color: #2d3748; gap: 8px; }
         .folder-content { padding: 10px; display: none; background: #fafafa; border-top: 1px solid #e2e8f0; }
         .folder-content.open { display: block; }
 
@@ -134,7 +136,7 @@
                         <option value="">-- आधी मार्ग निवडा --</option>
                     </select>
                 </div>
-                <div class="form-group"><label>तारीख:</label><input type="date" id="orderDate"></div>
+                <div class="form-group"><label>तारीख (रोजची ऑटोमॅटिक):</label><input type="date" id="orderDate"></div>
                 
                 <div class="offer-banner">
                     <strong>🎁 लागू ऑफर नियम:</strong> ₹4,000 खरेदीवर <b>1 Vanilla Family Pack Free</b> &nbsp;|&nbsp; ₹5,000 खरेदीवर <b>2 Mango Family Pack Free</b>
@@ -158,7 +160,7 @@
                 <button class="btn btn-secondary" id="orderCancelBtn" style="display:none; margin-top:6px;" onclick="resetOrderForm()">एडिट रद्द करा</button>
             </div>
             <div class="card">
-                <h2>ऑर्डर इतिहास (तारीखनुसार फोल्डर व स्वतंत्र बिले)</h2>
+                <h2>ऑर्डर इतिहास (तारीख व रूटनुसार स्वतंत्र फोल्डर)</h2>
                 <div id="orderHistoryFolders" style="margin-top: 10px;"></div>
             </div>
         </div>
@@ -249,6 +251,31 @@
         let db;
         let currentBillData = null;
         const CUSTOM_SHOPS_STORAGE_KEY = 'kalidas_custom_shops_v52';
+
+        // रोजची स्थानिक तारीख (YYYY-MM-DD) ऑटोमॅटिक मिळवण्यासाठी
+        function getTodayLocalISO() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function getCurrentMonthLocalISO() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            return `${y}-${m}`;
+        }
+
+        function syncTodayDatesIfNeeded() {
+            const today = getTodayLocalISO();
+            const editingId = document.getElementById('editingOrderId')?.value;
+            const orderDateEl = document.getElementById('orderDate');
+            if (orderDateEl && !editingId && orderDateEl.value !== today) {
+                orderDateEl.value = today;
+            }
+        }
 
         function getAutoOfferByAmount(amount) {
             const amt = parseFloat(amount) || 0;
@@ -515,8 +542,8 @@
             {"route": "Kalambist", "name": "श्रीकृष्ण हॉटेल, आकेरी", "details": "आकेरी | 9404104801"},
             {"route": "Kalambist", "name": "जयराम हॉटेल, कोलगाव तिठा", "details": "कोलगाव तिठा | 9421983189"},
             {"route": "Kalambist", "name": "उज्वला भाजी सेंटर, कोलगाव", "details": "कोलगाव | 9404930303"},
-            {"route": "Kalambist", "name": "मोहन स्वार कुणकेरी", "details": "कुणकेरी | 9404173132"}
-            {"route": "Kalambist", "name": "Bhavai general Store, parab wadi kunkeri", "details": "parab wadi kunkeri | 94049389"},
+            {"route": "Kalambist", "name": "मोहन स्वार कुणकेरी", "details": "कुणकेरी | 9404173132"},
+            {"route": "Kalambist", "name": "Bhavai general Store, parab wadi kunkeri", "details": "parab wadi kunkeri | 9404938948"},
             {"route": "Kalambist", "name": "Onkar general Store, nirukhewadi kolgaon", "details": "nirukhewadi kolgaon | 8080014121"},
             {"route": "Kalambist", "name": "Jasont general Store, ambegaon", "details": "ambegaon | 9307659938"},
             {"route": "Kalambist", "name": "Ganesh general Store, ambegaon", "details": "ambegaon | 9373691602"},
@@ -546,13 +573,13 @@
             {"route": "Kalambist", "name": "सिद्धेश जनरल स्टोअर, माडखोल फुगीवाडी", "details": "माडखोल, फुगीवाडी"},
             {"route": "Kalambist", "name": "संत राऊळ महाराज जनरल स्टोअर", "details": "तायशेटे माडखोल, फुगीवाडी | 8806920890"},
             {"route": "Kalambist", "name": "कालिका कोल्ड्रिंक, कारिवडे कट्टा", "details": "अभिजीत पोकळे कारिवडे कट्टा | 7350478669"},
-            {"route": "Kalambist", "name": "कालिका जनरल स्टोअर, कारिवडे कट्टा", "details": "प्रशांत राणे | 7276915203 / 9637162952"},
-                    ];
+            {"route": "Kalambist", "name": "कालिका जनरल स्टोअर, कारिवडे कट्टा", "details": "प्रशांत राणे | 7276915203 / 9637162952"}
+        ];
 
         const defaultProds = [
-            { name: "Caju candy ₹10", price: 200, image: "kaju.png" },
-            { name: "Kawa candy ₹15", price: 300, image: "mawa.png" },
-            { name: "Gadabad", price: 200, image: "gadabad.png" },
+            { name: "Kaju candy ₹10", price: 200, image: "kaju.png" },
+            { name: "Mawa candy ₹15", price: 300, image: "mawa.png" },
+            { name: "गडबड ₹200", price: 200, image: "gadabad.png" },
             { name: "Strawberry Cup 10", price: 200, image: "strawberry.png" },
             { name: "Pista Cup 10", price: 200, image: "pista.png" },
             { name: "Vanilla cup 10", price: 200, image: "vanilla.png" },
@@ -570,7 +597,7 @@
         const backupSeedOrders = [
             {"route": "Banda", "shop": "mahapurush Store, niravde aaros phata", "date": "2026-12-10", "items": [{"name": "Kaju candy ₹10", "price": 200, "qty": 1}, {"name": "Mawa candy ₹15", "price": 300, "qty": 1}, {"name": "Sauce Ripple Cup 20", "price": 200, "qty": 1}], "offer": "", "subtotal": 700, "discount": 0, "net": 700, "paid": 0, "balance": 700, "id": 1},
             {"route": "Banda", "shop": "Shree sateri enterprises", "date": "2026-12-10", "items": [{"name": "Mango Cup 20", "price": 200, "qty": 2}], "offer": "", "subtotal": 400, "discount": 0, "net": 400, "paid": 0, "balance": 400, "id": 2},
-            {"route": "Banda", "shop": "Jay Rajeshwar sweet bakery Satarda Bazar", "date": "2026-12-10", "items": [{"name": "Kaju candy ₹10", "price": 200, "qty": 1}, {"name": "Mawa candy ₹15", "price": 300, "qty": 1}, {"name": "Gadabad", "price": 200, "qty": 1}, {"name": "Strawberry Cup 10", "price": 200, "qty": 1}, {"name": "Pista Cup 10", "price": 200, "qty": 1}, {"name": "Vanilla cup 10", "price": 200, "qty": 1}, {"name": "Mango Cup 20", "price": 200, "qty": 1}, {"name": "Butterscotch cup 20", "price": 200, "qty": 1}, {"name": "Sauce Ripple Cup 20", "price": 200, "qty": 1}, {"name": "Choco ripple Cup 20", "price": 200, "qty": 1}, {"name": "vanilla cone ₹10", "price": 205, "qty": 1}, {"name": "butterscotch cone ₹20", "price": 205, "qty": 1}, {"name": "mango cone ₹30", "price": 205, "qty": 1}], "offer": "", "subtotal": 2715, "discount": 0, "net": 2715, "paid": 0, "balance": 2715, "id": 3},
+            {"route": "Banda", "shop": "Jay Rajeshwar sweet bakery Satarda Bazar", "date": "2026-12-10", "items": [{"name": "Kaju candy ₹10", "price": 200, "qty": 1}, {"name": "Mawa candy ₹15", "price": 300, "qty": 1}, {"name": "गडबड ₹200", "price": 200, "qty": 1}, {"name": "Strawberry Cup 10", "price": 200, "qty": 1}, {"name": "Pista Cup 10", "price": 200, "qty": 1}, {"name": "Vanilla cup 10", "price": 200, "qty": 1}, {"name": "Mango Cup 20", "price": 200, "qty": 1}, {"name": "Butterscotch cup 20", "price": 200, "qty": 1}, {"name": "Sauce Ripple Cup 20", "price": 200, "qty": 1}, {"name": "Choco ripple Cup 20", "price": 200, "qty": 1}, {"name": "vanilla cone ₹10", "price": 205, "qty": 1}, {"name": "butterscotch cone ₹20", "price": 205, "qty": 1}, {"name": "mango cone ₹30", "price": 205, "qty": 1}], "offer": "", "subtotal": 2715, "discount": 0, "net": 2715, "paid": 0, "balance": 2715, "id": 3},
             {"route": "Banda", "shop": "Sateri mauli, madura titha", "date": "2026-12-10", "items": [{"name": "Kaju candy ₹10", "price": 200, "qty": 2}, {"name": "Strawberry Cup 10", "price": 200, "qty": 1}, {"name": "Pista Cup 10", "price": 200, "qty": 1}, {"name": "Vanilla cup 10", "price": 200, "qty": 1}, {"name": "vanilla cone ₹10", "price": 205, "qty": 1}, {"name": "butterscotch cone ₹20", "price": 205, "qty": 1}], "offer": "", "subtotal": 1410, "discount": 0, "net": 1410, "paid": 0, "balance": 1410, "id": 4},
             {"route": "Banda", "shop": "Om Sai general Store ,Madura titha", "date": "2026-12-10", "items": [{"name": "Kaju candy ₹10", "price": 200, "qty": 2}], "offer": "", "subtotal": 400, "discount": 0, "net": 400, "paid": 0, "balance": 400, "id": 5},
             {"route": "Banda", "shop": "nathkrupa general Store, Sherley, near school", "date": "2026-12-10", "items": [{"name": "Kaju candy ₹10", "price": 200, "qty": 2}, {"name": "Strawberry Cup 10", "price": 200, "qty": 1}, {"name": "Vanilla cup 10", "price": 200, "qty": 1}, {"name": "vanilla cone ₹10", "price": 205, "qty": 2}], "offer": "", "subtotal": 1210, "discount": 0, "net": 1210, "paid": 0, "balance": 1210, "id": 6},
@@ -647,6 +674,7 @@
             else if (n.includes('pista')) { scoopColor = '#a5d6a7'; drizzleColor = '#2e7d32'; label = 'PISTA'; }
             else if (n.includes('strawberry')) { scoopColor = '#f48fb1'; drizzleColor = '#c2185b'; label = 'BERRY'; }
             else if (n.includes('choco')) { scoopColor = '#8d6e63'; drizzleColor = '#3e2723'; label = 'CHOCO'; }
+            else if (n.includes('गडबड') || n.includes('gadabad')) { scoopColor = '#ffe082'; drizzleColor = '#d81b60'; label = 'GADABAD'; }
 
             let svg = isCone
                 ? `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
@@ -664,7 +692,8 @@
             return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
         }
 
-        let latestReportPayload = { displayDate: '', csvText: '' };
+        let latestReportPayload = { displayDate: '', csvText: '', whatsappSummary: '' };
+        let routeReportPayloads = {};
 
         // Database version permanently fixed to 50 to preserve existing data
         const req = indexedDB.open("KalidasIceCreamDB", 50);
@@ -723,24 +752,41 @@
             document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
             document.getElementById('sec-' + id).classList.add('active');
             el.classList.add('active');
+            if (id === 'orders') {
+                syncTodayDatesIfNeeded();
+            }
             if(id === 'reports') {
-                let now = new Date();
-                let y = now.getFullYear();
-                let m = String(now.getMonth() + 1).padStart(2, '0');
-                document.getElementById('reportMonthSelect').value = `${y}-${m}`;
-                document.getElementById('reportDateSelect').value = '2026-12-10';
+                document.getElementById('reportMonthSelect').value = getCurrentMonthLocalISO();
+                document.getElementById('reportDateSelect').value = getTodayLocalISO();
                 generateDateReport();
             }
         }
 
         function initApp() {
-            document.getElementById('orderDate').value = '2026-12-10';
+            const today = getTodayLocalISO();
+            document.getElementById('orderDate').value = today;
+            const repDate = document.getElementById('reportDateSelect');
+            if (repDate) repDate.value = today;
+            const repMonth = document.getElementById('reportMonthSelect');
+            if (repMonth) repMonth.value = getCurrentMonthLocalISO();
+
             let tx = db.transaction(['products', 'shops', 'orders'], 'readonly');
             
             tx.objectStore('products').getAll().onsuccess = e => {
-                if(e.target.result.length === 0) {
+                let prods = e.target.result;
+                if(prods.length === 0) {
                     resetToDefaultProds();
-                } else { loadProducts(); }
+                } else {
+                    // जुन्या डेटाबेसमध्ये "Gadabad" नावाने नोंद असल्यास ती "गडबड ₹200" मध्ये अपडेट करणे
+                    let gadabadItem = prods.find(p => p.name === 'Gadabad' || p.image === 'gadabad.png');
+                    if (gadabadItem && (gadabadItem.name !== 'गडबड ₹200' || gadabadItem.price !== 200)) {
+                        gadabadItem.name = 'गडबड ₹200';
+                        gadabadItem.price = 200;
+                        getStore('products', 'readwrite').put(gadabadItem).onsuccess = () => loadProducts();
+                    } else {
+                        loadProducts();
+                    }
+                }
             };
 
             tx.objectStore('shops').getAll().onsuccess = e => {
@@ -752,6 +798,12 @@
                     initialShops.forEach(s => store2.add(s));
                     tx2.oncomplete = () => { loadShops(); };
                 } else {
+                    // Bhavai general Store चा नंबर जुना असल्यास ऑटोमॅटिक अद्ययावत करणे
+                    let bhavaiShop = shops.find(s => (s.name || '').toLowerCase().includes('bhavai general store'));
+                    if (bhavaiShop && bhavaiShop.details !== 'parab wadi kunkeri | 9404938948') {
+                        bhavaiShop.details = 'parab wadi kunkeri | 9404938948';
+                        getStore('shops', 'readwrite').put(bhavaiShop);
+                    }
                     shops.forEach(s => {
                         const isDefault = defaultShops.some(
                             (ds) => ds.route.trim().toLowerCase() === (s.route || '').trim().toLowerCase() &&
@@ -1086,7 +1138,7 @@
             let editId = document.getElementById('editingOrderId').value;
             let route = document.getElementById('orderRoute').value;
             let shop = document.getElementById('orderShop').value;
-            let date = document.getElementById('orderDate').value;
+            let date = document.getElementById('orderDate').value || getTodayLocalISO();
             let offer = document.getElementById('orderCounterOffer').value.trim();
 
             if(!route) return alert('कृपया मार्ग (Route) निवडा.');
@@ -1159,7 +1211,10 @@
                 document.getElementById('orderPaid').value = o.paid;
 
                 let itemMap = {};
-                o.items.forEach(i => { itemMap[i.name] = i.qty; });
+                o.items.forEach(i => {
+                    itemMap[i.name] = i.qty;
+                    if (i.name === 'Gadabad') itemMap['गडबड ₹200'] = i.qty;
+                });
 
                 document.querySelectorAll('.prod-row').forEach(row => {
                     let pName = row.dataset.name;
@@ -1189,55 +1244,74 @@
             document.getElementById('orderFormTitle').innerText = "नवीन ऑर्डर नोंदवा";
             document.getElementById('orderSaveBtn').innerText = "ऑर्डर सेव्ह करा व बिल तयार करा";
             document.getElementById('orderCancelBtn').style.display = "none";
+            document.getElementById('orderDate').value = getTodayLocalISO();
             document.getElementById('orderShop').value = '';
             clearOrderFormQuantities();
         }
 
+        // तारीख आणि रूटनुसार वेगवेगळी ऑर्डर लिस्ट (फोल्डर) बनवणे
         function loadOrders() {
             getStore('shops', 'readonly').getAll().onsuccess = eShops => {
                 let allShops = eShops.target.result;
                 let shopOrderMap = {};
                 allShops.forEach((s, index) => {
-                    shopOrderMap[s.name] = index;
+                    shopOrderMap[`${s.route}__${s.name}`] = index;
+                    if (shopOrderMap[s.name] === undefined) {
+                        shopOrderMap[s.name] = index;
+                    }
                 });
 
                 getStore('orders', 'readonly').getAll().onsuccess = e => {
                     let orders = e.target.result.reverse();
                     let grouped = {};
                     orders.forEach(o => {
-                        if(!grouped[o.date]) grouped[o.date] = [];
-                        grouped[o.date].push(o);
+                        const rName = (o.route || 'इतर').trim();
+                        const groupKey = `${o.date}__${rName}`;
+                        if(!grouped[groupKey]) {
+                            grouped[groupKey] = {
+                                date: o.date,
+                                route: rName,
+                                items: []
+                            };
+                        }
+                        grouped[groupKey].items.push(o);
                     });
 
-                    for(let date in grouped) {
-                        grouped[date].sort((a, b) => {
-                            let posA = shopOrderMap[a.shop] !== undefined ? shopOrderMap[a.shop] : 999;
-                            let posB = shopOrderMap[b.shop] !== undefined ? shopOrderMap[b.shop] : 999;
-                            return posA - posB;
-                        });
-                    }
+                    const sortedGroups = Object.values(grouped).sort((a, b) => {
+                        if (a.date !== b.date) return b.date.localeCompare(a.date);
+                        return a.route.localeCompare(b.route);
+                    });
 
                     let html = '';
-                    for(let date in grouped) {
-                        let dateOrders = grouped[date];
-                        let dayTotalNet = dateOrders.reduce((sum, item) => sum + item.net, 0);
-                        let displayDate = formatDateDMY(date);
+                    sortedGroups.forEach(grp => {
+                        let dateOrders = grp.items;
+                        dateOrders.sort((a, b) => {
+                            let keyA = `${a.route}__${a.shop}`;
+                            let keyB = `${b.route}__${b.shop}`;
+                            let posA = shopOrderMap[keyA] !== undefined ? shopOrderMap[keyA] : (shopOrderMap[a.shop] !== undefined ? shopOrderMap[a.shop] : 999);
+                            let posB = shopOrderMap[keyB] !== undefined ? shopOrderMap[keyB] : (shopOrderMap[b.shop] !== undefined ? shopOrderMap[b.shop] : 999);
+                            return posA - posB;
+                        });
+
+                        let dayRouteTotalNet = dateOrders.reduce((sum, item) => sum + item.net, 0);
+                        let displayDate = formatDateDMY(grp.date);
                         
                         html += `
                             <div class="folder-group">
                                 <div class="folder-header" onclick="toggleFolder(this)">
-                                    <span>📁 दिनांक: ${displayDate} (${dateOrders.length} ऑर्डर्स)</span>
-                                    <span>एकूण: ₹${dayTotalNet.toFixed(2)} 🔽</span>
+                                    <span>📁 दिनांक: ${displayDate} | रूट: <b>${grp.route}</b> (${dateOrders.length} ऑर्डर्स)</span>
+                                    <span>एकूण: ₹${dayRouteTotalNet.toFixed(2)} 🔽</span>
                                 </div>
                                 <div class="folder-content">
                                     <div class="table-responsive">
                                         <table>
-                                            <tr><th>दुकान</th><th>ऑफर</th><th>नेट रक्कम</th><th>बाकी</th><th>बिल व कृती</th></tr>
+                                            <tr><th>क्र.</th><th>दुकान (${grp.route})</th><th>ऑफर</th><th>नेट रक्कम</th><th>बाकी</th><th>बिल व कृती</th></tr>
                         `;
-                        dateOrders.forEach(o => {
+                        dateOrders.forEach((o, i) => {
                             const effOffer = resolveOrderOffer(o);
                             html += `<tr>
-                                <td>${o.shop} (${o.route})</td>
+                                <td>${i + 1}</td>
+                                <td><b>${o.shop}</b></td>
                                 <td>${effOffer ? `<b>${effOffer}</b>` : '-'}</td>
                                 <td>₹${o.net}</td>
                                 <td>₹${o.balance}</td>
@@ -1249,7 +1323,7 @@
                             </tr>`;
                         });
                         html += `</table></div></div></div>`;
-                    }
+                    });
                     document.getElementById('orderHistoryFolders').innerHTML = html || '<p style="color:gray;text-align:center;">कोणत्याही ऑर्डर्स नोंदवलेल्या नाहीत.</p>';
                 };
             };
@@ -1288,9 +1362,10 @@
                     const rate = parseFloat(item.price) || 0;
                     const amount = qty * rate;
                     totalQty += qty;
+                    const displayProdName = item.name === 'Gadabad' ? 'गडबड ₹200' : item.name;
                     return `<tr>
                         <td class="center">${i + 1}</td>
-                        <td>${item.name}</td>
+                        <td>${displayProdName}</td>
                         <td class="num">₹${rate.toFixed(2)}</td>
                         <td class="center"><b>${qty}</b></td>
                         <td class="num"><b>₹${amount.toFixed(2)}</b></td>
@@ -1313,7 +1388,10 @@
                     date: order.date,
                     displayDate,
                     offer: offerText,
-                    items: order.items || [],
+                    items: (order.items || []).map(it => ({
+                        ...it,
+                        name: it.name === 'Gadabad' ? 'गडबड ₹200' : it.name
+                    })),
                     totalQty,
                     subtotal,
                     discount,
@@ -1864,11 +1942,115 @@ ${itemsSummary}
             }, 700);
         }
 
+        function buildRouteOrdersTableAndCSV(routeOrders, prods, shopPhoneMap, shopAddrMap, displayDate, routeLabel) {
+            let html = '<div class="table-responsive"><table><thead><tr><th>क्र.</th><th>दुकान नाव</th><th>बिल</th><th>काऊंटर ऑफर</th><th>पत्ता</th><th>संपर्क नंबर</th>';
+            prods.forEach(p => html += `<th>${p}</th>`);
+            html += '<th>एकूण बॉक्स</th><th>नेट रक्कम</th></tr></thead><tbody>';
+
+            let totals = {};
+            prods.forEach(p => totals[p] = 0);
+            let grandQty = 0;
+            let grandAmt = 0;
+
+            routeOrders.forEach((o, idx) => {
+                let pMap = {};
+                prods.forEach(p => pMap[p] = 0);
+                let rowTotalQty = 0;
+                if(o.items) {
+                    o.items.forEach(i => {
+                        let pKey = i.name === 'Gadabad' ? 'गडबड ₹200' : i.name;
+                        if (pMap[pKey] !== undefined) {
+                            pMap[pKey] += i.qty;
+                        } else {
+                            pMap[i.name] = (pMap[i.name] || 0) + i.qty;
+                        }
+                        rowTotalQty += i.qty;
+                    });
+                }
+                let phone = shopPhoneMap[`${o.route}__${o.shop}`] || shopPhoneMap[o.shop] || '';
+                let addr = shopAddrMap[`${o.route}__${o.shop}`] || shopAddrMap[o.shop] || (o.route || '-');
+                const effOffer = resolveOrderOffer(o);
+                let offerCell = effOffer ? `<b>${effOffer}</b>` : '-';
+
+                html += `<tr><td>${idx + 1}</td><td><b>${o.shop}</b></td><td><button class="btn-bill" onclick="openOrderBillById(${o.id})">📄 बिल</button></td><td>${offerCell}</td><td>${addr}</td><td>${renderCallButton(phone)}</td>`;
+                prods.forEach(p => {
+                    let qVal = pMap[p] || 0;
+                    html += `<td>${qVal}</td>`;
+                    totals[p] += qVal;
+                });
+                html += `<td><b>${rowTotalQty}</b></td><td><b>₹${o.net}</b></td></tr>`;
+                grandQty += rowTotalQty;
+                grandAmt += o.net;
+            });
+
+            html += `<tr class="total-row"><td colspan="6">एकूण (${routeLabel})</td>`;
+            prods.forEach(p => { html += `<td>${totals[p]}</td>`; });
+            html += `<td><b>${grandQty}</b></td><td><b>₹${grandAmt.toFixed(2)}</b></td></tr></tbody></table></div>`;
+
+            const offerSummaryLines = routeOrders
+                .map((o, i) => `${i + 1}. ${o.shop} (₹${Number(o.net || 0).toFixed(0)}) — ${resolveOrderOffer(o) || 'ऑफर नाही'}`)
+                .join('\n');
+
+            let csvContent = '\uFEFF';
+            csvContent += `"कालिदास आईस्क्रीम"\n`;
+            csvContent += `"दिनांक: ${displayDate} | रूट: ${routeLabel}"\n\n`;
+
+            let csvHeader = 'क्र.,दुकान नाव,काऊंटर ऑफर,पत्ता,संपर्क नंबर,';
+            prods.forEach(p => csvHeader += `"${p}",`);
+            csvHeader += 'एकूण बॉक्स,नेट रक्कम (₹)\n';
+            csvContent += csvHeader;
+
+            routeOrders.forEach((o, idx) => {
+                let pMap = {};
+                prods.forEach(p => pMap[p] = 0);
+                let rowTotalQty = 0;
+                if(o.items && Array.isArray(o.items)) {
+                    o.items.forEach(i => {
+                        let pKey = i.name === 'Gadabad' ? 'गडबड ₹200' : i.name;
+                        if (pMap[pKey] !== undefined) pMap[pKey] += i.qty;
+                        else pMap[i.name] = (pMap[i.name] || 0) + i.qty;
+                        rowTotalQty += i.qty;
+                    });
+                }
+                let phone = shopPhoneMap[`${o.route}__${o.shop}`] || shopPhoneMap[o.shop] || '';
+                let addr = shopAddrMap[`${o.route}__${o.shop}`] || shopAddrMap[o.shop] || (o.route || '');
+                let offerStr = resolveOrderOffer(o).replace(/"/g, '""');
+
+                csvContent += `"${idx + 1}","${o.shop}","${offerStr}","${addr}","${phone}",`;
+                prods.forEach(p => { csvContent += `"${pMap[p] || 0}",`; });
+                csvContent += `"${rowTotalQty}","${o.net}"\n`;
+            });
+
+            csvContent += `"","एकूण (${routeLabel})","","","",`;
+            prods.forEach(p => {
+                csvContent += `"${totals[p]}",`;
+            });
+            csvContent += `"${grandQty}","${grandAmt.toFixed(2)}"\n`;
+
+            const whatsappSummary =
+`🍨 *कालिदास आईस्क्रीम - दैनिक अहवाल*
+📅 *दिनांक:* ${displayDate}
+🛣️ *रूट:* ${routeLabel}
+📦 *एकूण बॉक्स:* ${grandQty} | 💰 *एकूण रक्कम:* ₹${grandAmt.toFixed(2)}
+
+🎁 *ऑफर तपशील:*
+${offerSummaryLines}`;
+
+            return {
+                html,
+                csvContent,
+                whatsappSummary,
+                grandQty,
+                grandAmt
+            };
+        }
+
         function generateDateReport() {
             let selectedDate = document.getElementById('reportDateSelect').value;
             if(!selectedDate) return;
 
             let displayDate = formatDateDMY(selectedDate);
+            routeReportPayloads = {};
 
             getStore('shops', 'readonly').getAll().onsuccess = eShops => {
                 let allShops = eShops.target.result;
@@ -1876,9 +2058,12 @@ ${itemsSummary}
                 let shopPhoneMap = {};
                 let shopAddrMap = {};
                 allShops.forEach((s, index) => {
-                    shopOrderMap[s.name] = index;
-                    shopPhoneMap[s.name] = extractPhoneNumbers(s.details);
-                    shopAddrMap[s.name] = extractAddress(s.details) || s.route || '';
+                    shopOrderMap[`${s.route}__${s.name}`] = index;
+                    if (shopOrderMap[s.name] === undefined) shopOrderMap[s.name] = index;
+                    shopPhoneMap[`${s.route}__${s.name}`] = extractPhoneNumbers(s.details);
+                    if (!shopPhoneMap[s.name]) shopPhoneMap[s.name] = extractPhoneNumbers(s.details);
+                    shopAddrMap[`${s.route}__${s.name}`] = extractAddress(s.details) || s.route || '';
+                    if (!shopAddrMap[s.name]) shopAddrMap[s.name] = extractAddress(s.details) || s.route || '';
                 });
 
                 getStore('products', 'readonly').getAll().onsuccess = eP => {
@@ -1891,106 +2076,81 @@ ${itemsSummary}
                             return;
                         }
 
-                        orders.sort((a, b) => {
-                            let posA = shopOrderMap[a.shop] !== undefined ? shopOrderMap[a.shop] : 999;
-                            let posB = shopOrderMap[b.shop] !== undefined ? shopOrderMap[b.shop] : 999;
-                            return posA - posB;
+                        // रूटनुसार स्वतंत्र गट तयार करणे
+                        let byRoute = {};
+                        orders.forEach(o => {
+                            const rName = (o.route || 'इतर').trim();
+                            if (!byRoute[rName]) byRoute[rName] = [];
+                            byRoute[rName].push(o);
                         });
 
-                        let html = `<h3>दिनांक: ${displayDate} चा दैनिक अहवाल</h3>`;
-                        html += '<div class="table-responsive"><table><thead><tr><th>क्र.</th><th>दुकान नाव</th><th>बिल</th><th>काऊंटर ऑफर</th><th>पत्ता</th><th>संपर्क नंबर</th>';
-                        prods.forEach(p => html += `<th>${p}</th>`);
-                        html += '<th>एकूण बॉक्स</th><th>नेट रक्कम</th></tr></thead><tbody>';
+                        const routeNames = Object.keys(byRoute);
+                        let html = `<h3>दिनांक: ${displayDate} चा दैनिक अहवाल (${routeNames.length} रूट)</h3>`;
 
-                        let totals = {}; prods.forEach(p => totals[p] = 0);
-                        let grandQty = 0;
-                        let grandAmt = 0;
-
-                        orders.forEach((o, idx) => {
-                            let pMap = {}; prods.forEach(p => pMap[p] = 0);
-                            let rowTotalQty = 0;
-                            if(o.items) {
-                                o.items.forEach(i => { 
-                                    pMap[i.name] = i.qty; 
-                                    rowTotalQty += i.qty;
-                                });
-                            }
-                            let phone = shopPhoneMap[o.shop] || '';
-                            let addr = shopAddrMap[o.shop] || (o.route || '-');
-                            const effOffer = resolveOrderOffer(o);
-                            let offerCell = effOffer ? `<b>${effOffer}</b>` : '-';
-
-                            html += `<tr><td>${idx+1}</td><td><b>${o.shop}</b></td><td><button class="btn-bill" onclick="openOrderBillById(${o.id})">📄 बिल</button></td><td>${offerCell}</td><td>${addr}</td><td>${renderCallButton(phone)}</td>`;
-                            prods.forEach(p => { 
-                                html += `<td>${pMap[p] || 0}</td>`; 
-                                totals[p] += (pMap[p] || 0); 
+                        // प्रत्येक रूटसाठी वेगळी ऑर्डर लिस्ट आणि स्वतंत्र WhatsApp बटण
+                        routeNames.forEach((rName, rIdx) => {
+                            let rOrders = byRoute[rName];
+                            rOrders.sort((a, b) => {
+                                let posA = shopOrderMap[`${rName}__${a.shop}`] !== undefined ? shopOrderMap[`${rName}__${a.shop}`] : (shopOrderMap[a.shop] !== undefined ? shopOrderMap[a.shop] : 999);
+                                let posB = shopOrderMap[`${rName}__${b.shop}`] !== undefined ? shopOrderMap[`${rName}__${b.shop}`] : (shopOrderMap[b.shop] !== undefined ? shopOrderMap[b.shop] : 999);
+                                return posA - posB;
                             });
-                            html += `<td><b>${rowTotalQty}</b></td><td><b>₹${o.net}</b></td></tr>`;
-                            grandQty += rowTotalQty;
-                            grandAmt += o.net;
+
+                            const built = buildRouteOrdersTableAndCSV(rOrders, prods, shopPhoneMap, shopAddrMap, displayDate, rName);
+                            const safeKey = `route_${rIdx}`;
+                            routeReportPayloads[safeKey] = {
+                                displayDate: `${displayDate}_${sanitizeFileName(rName)}`,
+                                csvText: built.csvContent,
+                                whatsappSummary: built.whatsappSummary
+                            };
+
+                            html += `
+                                <div class="route-report-card">
+                                    <h4>🛣️ रूट: ${rName} — (${rOrders.length} दुकाने | बॉक्स: ${built.grandQty} | एकूण: ₹${built.grandAmt.toFixed(2)})</h4>
+                                    ${built.html}
+                                    <button class="btn-whatsapp" style="margin-top:8px;" onclick="shareRouteCSVToWhatsApp('${safeKey}')">📤 ${rName} रूटची ऑर्डर लिस्ट (CSV) व्हॉट्सॲप ला पाठवा</button>
+                                </div>
+                            `;
                         });
 
-                        html += `<tr class="total-row"><td colspan="6">एकूण (TOTAL)</td>`;
-                        prods.forEach(p => { html += `<td>${totals[p]}</td>`; });
-                        html += `<td><b>${grandQty}</b></td><td><b>₹${grandAmt.toFixed(2)}</b></td></tr></tbody></table></div>`;
-
-                        let routesList = [...new Set(orders.map(o => o.route))].join(', ');
-                        const offerSummaryLines = orders
-                            .map((o, i) => `${i + 1}. ${o.shop} (₹${Number(o.net || 0).toFixed(0)}) — ${resolveOrderOffer(o) || 'ऑफर नाही'}`)
-                            .join('\n');
-
-                        let csvContent = '\uFEFF';
-                        csvContent += `"कालिदास आईस्क्रीम"\n`;
-                        csvContent += `"दिनांक: ${displayDate} | रूट: ${routesList}"\n\n`;
-                        
-                        let csvHeader = 'क्र.,दुकान नाव,काऊंटर ऑफर,पत्ता,संपर्क नंबर,';
-                        prods.forEach(p => csvHeader += `"${p}",`);
-                        csvHeader += 'एकूण बॉक्स,नेट रक्कम (₹)\n';
-                        csvContent += csvHeader;
-
-                        orders.forEach((o, idx) => {
-                            let pMap = {}; prods.forEach(p => pMap[p] = 0);
-                            let rowTotalQty = 0;
-                            if(o.items && Array.isArray(o.items)) {
-                                o.items.forEach(i => { 
-                                    pMap[i.name] = i.qty; 
-                                    rowTotalQty += i.qty;
-                                });
-                            }
-                            let phone = shopPhoneMap[o.shop] || '';
-                            let addr = shopAddrMap[o.shop] || (o.route || '');
-                            let offerStr = resolveOrderOffer(o).replace(/"/g, '""');
-
-                            csvContent += `"${idx + 1}","${o.shop}","${offerStr}","${addr}","${phone}",`;
-                            prods.forEach(p => { csvContent += `"${pMap[p]}",`; });
-                            csvContent += `"${rowTotalQty}","${o.net}"\n`;
-                        });
-
-                        csvContent += `"","एकूण (TOTAL)","","","",`;
-                        prods.forEach(p => {
-                            csvContent += `"${totals[p]}",`;
-                        });
-                        csvContent += `"${grandQty}","${grandAmt.toFixed(2)}"\n`;
-
-                        latestReportPayload = {
-                            displayDate: displayDate,
-                            csvText: csvContent,
-                            whatsappSummary:
-`🍨 *कालिदास आईस्क्रीम - दैनिक अहवाल*
-📅 *दिनांक:* ${displayDate}
-🛣️ *रूट:* ${routesList}
-📦 *एकूण बॉक्स:* ${grandQty} | 💰 *एकूण रक्कम:* ₹${grandAmt.toFixed(2)}
-
-🎁 *ऑफर तपशील:*
-${offerSummaryLines}`
-                        };
-
-                        html += `<button class="btn-whatsapp" style="margin-top:8px;" onclick="shareCSVDirectToWhatsApp()">📤 एक्सेल CSV व ऑफर तपशील व्हॉट्सॲप ला पाठवा</button>`;
+                        // एकापेक्षा जास्त रूट असल्यास सर्व रूटची एकत्रित लिस्ट व एकत्रित CSV देखील खाली उपलब्ध राहील
+                        if (routeNames.length > 1) {
+                            let allSorted = [...orders].sort((a, b) => {
+                                if ((a.route || '') !== (b.route || '')) return (a.route || '').localeCompare(b.route || '');
+                                let posA = shopOrderMap[`${a.route}__${a.shop}`] !== undefined ? shopOrderMap[`${a.route}__${a.shop}`] : 999;
+                                let posB = shopOrderMap[`${b.route}__${b.shop}`] !== undefined ? shopOrderMap[`${b.route}__${b.shop}`] : 999;
+                                return posA - posB;
+                            });
+                            const combinedLabel = `सर्व रूट एकत्रित (${routeNames.join(', ')})`;
+                            const combinedBuilt = buildRouteOrdersTableAndCSV(allSorted, prods, shopPhoneMap, shopAddrMap, displayDate, combinedLabel);
+                            latestReportPayload = {
+                                displayDate: `${displayDate}_All_Routes`,
+                                csvText: combinedBuilt.csvContent,
+                                whatsappSummary: combinedBuilt.whatsappSummary
+                            };
+                            html += `
+                                <div class="summary-box" style="margin-top:14px;">
+                                    <strong>📊 सर्व रूट एकत्रित एकूण (${routeNames.join(' + ')}):</strong> ${combinedBuilt.grandQty} बॉक्स | ₹${combinedBuilt.grandAmt.toFixed(2)}
+                                    <button class="btn-whatsapp" style="margin-top:8px; background:#00695c;" onclick="shareCSVDirectToWhatsApp()">📤 सर्व रूटची एकत्रित CSV व्हॉट्सॲप ला पाठवा</button>
+                                </div>
+                            `;
+                        } else {
+                            const onlyPayload = routeReportPayloads['route_0'];
+                            latestReportPayload = { ...onlyPayload };
+                        }
 
                         document.getElementById('dateReportOutput').innerHTML = html;
                     };
                 };
             };
+        }
+
+        async function shareRouteCSVToWhatsApp(routeKey) {
+            const payload = routeReportPayloads[routeKey];
+            if (!payload || !payload.csvText) {
+                return alert('कृपया आधी अहवाल जनरेट करा.');
+            }
+            await triggerCSVShare(payload);
         }
 
         function generateMonthlyReport() {
@@ -2039,11 +2199,12 @@ ${offerSummaryLines}`
                             if(Array.isArray(o.items)) {
                                 o.items.forEach(i => {
                                     let q = parseInt(i.qty) || 0;
-                                    let unitPrice = prodPriceMap[i.name] !== undefined ? prodPriceMap[i.name] : (parseFloat(i.price) || 0);
+                                    let pKey = i.name === 'Gadabad' ? 'गडबड ₹200' : i.name;
+                                    let unitPrice = prodPriceMap[pKey] !== undefined ? prodPriceMap[pKey] : (parseFloat(i.price) || 0);
                                     totalBoxes += q;
-                                    if(prodQtyTotals[i.name] !== undefined) {
-                                        prodQtyTotals[i.name] += q;
-                                        prodValTotals[i.name] += (q * unitPrice);
+                                    if(prodQtyTotals[pKey] !== undefined) {
+                                        prodQtyTotals[pKey] += q;
+                                        prodValTotals[pKey] += (q * unitPrice);
                                     }
                                 });
                             }
@@ -2159,20 +2320,16 @@ ${monthOfferLines}`
             };
         }
 
-        async function shareCSVDirectToWhatsApp() {
-            if(!latestReportPayload.csvText) {
-                return alert('कृपया आधी अहवाल जनरेट करा.');
-            }
-
-            let fileName = `Kalidas_Report_${latestReportPayload.displayDate}.csv`;
-            let blob = new Blob([latestReportPayload.csvText], { type: 'text/csv;charset=utf-8;' });
+        async function triggerCSVShare(payload) {
+            let fileName = `Kalidas_Report_${payload.displayDate}.csv`;
+            let blob = new Blob([payload.csvText], { type: 'text/csv;charset=utf-8;' });
             let file = new File([blob], fileName, { type: 'text/csv' });
-            const shareText = latestReportPayload.whatsappSummary || `दिनांक ${latestReportPayload.displayDate} चा ऑर्डर CSV अहवाल`;
+            const shareText = payload.whatsappSummary || `दिनांक ${payload.displayDate} चा ऑर्डर CSV अहवाल`;
 
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
                 try {
                     await navigator.share({
-                        title: `कालिदास ऑर्डर अहवाल - ${latestReportPayload.displayDate}`,
+                        title: `कालिदास ऑर्डर अहवाल - ${payload.displayDate}`,
                         text: shareText,
                         files: [file]
                     });
@@ -2190,6 +2347,13 @@ ${monthOfferLines}`
                 alert("तुमच्या ब्राउझरमध्ये थेट फाईल शेअरिंग ब्लॉक असल्याने फाईल डाऊनलोड केली आहे. व्हॉट्सॲप उघडून Document मधून ही फाईल पाठवा.");
                 window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, "_blank");
             }, 800);
+        }
+
+        async function shareCSVDirectToWhatsApp() {
+            if(!latestReportPayload.csvText) {
+                return alert('कृपया आधी अहवाल जनरेट करा.');
+            }
+            await triggerCSVShare(latestReportPayload);
         }
 
         function exportJSON() {
@@ -2211,7 +2375,7 @@ ${monthOfferLines}`
         }
 
         // Cache Storage & Service Worker registration
-        const OFFLINE_CACHE_NAME = 'kalidas-page-cache-v52';
+        const OFFLINE_CACHE_NAME = 'kalidas-page-cache-v53';
 
         function updateNetworkBadge() {
             const badge = document.getElementById('netStatusBadge');
@@ -2245,8 +2409,12 @@ ${monthOfferLines}`
             cacheCurrentPageForOffline();
         });
         window.addEventListener('offline', updateNetworkBadge);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) syncTodayDatesIfNeeded();
+        });
         window.addEventListener('load', () => {
             updateNetworkBadge();
+            syncTodayDatesIfNeeded();
             cacheCurrentPageForOffline();
             if ('serviceWorker' in navigator) {
                 navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
