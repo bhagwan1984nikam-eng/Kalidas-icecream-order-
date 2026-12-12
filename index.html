@@ -114,7 +114,7 @@
 <body>
     <header>
         <div class="header-left">
-            <img id="appHeaderLogo" src="icon.png" alt="Kalidas Logo" onerror="this.onerror=null; this.src=getBrandLogoSVGDataURI();">
+            <img id="appHeaderLogo" src="icon-192.png" alt="Kalidas Logo" onerror="this.onerror=null; this.src=getBrandLogoSVGDataURI();">
             <h1>कालिदास आईस्क्रीम ऑर्डर ॲप</h1>
         </div>
         <span id="netStatusBadge" class="net-badge">ऑनलाइन</span>
@@ -371,7 +371,7 @@
                     clearTimeout(timer);
                     resolve(null);
                 };
-                img.src = 'icon.png';
+                img.src = './icon-192.png';
             });
         }
 
@@ -706,10 +706,42 @@
         let latestReportPayload = { displayDate: '', csvText: '', whatsappSummary: '' };
         let routeReportPayloads = {};
 
-        // Database version permanently fixed to 50 to preserve existing data
-        const req = indexedDB.open("KalidasIceCreamDB", 50);
-        req.onerror = () => console.log("Database error");
-        req.onsuccess = e => { db = e.target.result; initApp(); };
+        // Open the existing database without forcing a version upgrade.
+        // This preserves the existing shops, products and orders.
+        let req;
+        try {
+            req = indexedDB.open("KalidasIceCreamDB");
+        } catch (err) {
+            alert("डेटाबेस उघडता आला नाही. कृपया Chrome पुन्हा उघडा. माहिती डिलीट करू नका.");
+            console.error("IndexedDB open error:", err);
+        }
+        if (req) {
+            req.onerror = () => {
+                alert("ॲपचा डेटाबेस उघडताना अडचण आली. तुमचा डेटा डिलीट करू नका.");
+                console.error("Database error:", req.error);
+            };
+            req.onblocked = () => {
+                alert("ॲप दुसऱ्या टॅबमध्ये उघडे आहे. इतर टॅब बंद करून पुन्हा प्रयत्न करा.");
+            };
+            req.onsuccess = e => {
+                db = e.target.result;
+                db.onversionchange = () => {
+                    db.close();
+                    alert("ॲप अपडेट झाले आहे. कृपया पेज पुन्हा उघडा.");
+                };
+                try { initApp(); }
+                catch (err) {
+                    console.error("App initialization error:", err);
+                    alert("ॲप सुरू करताना अडचण आली. कृपया पेज Refresh करा.");
+                }
+            };
+            req.onupgradeneeded = e => {
+                let db = e.target.result;
+                if(!db.objectStoreNames.contains('products')) db.createObjectStore('products', { keyPath: 'id', autoIncrement: true });
+                if(!db.objectStoreNames.contains('shops')) db.createObjectStore('shops', { keyPath: 'id', autoIncrement: true });
+                if(!db.objectStoreNames.contains('orders')) db.createObjectStore('orders', { keyPath: 'id', autoIncrement: true });
+            };
+        }
         req.onupgradeneeded = e => {
             let db = e.target.result;
             if(!db.objectStoreNames.contains('products')) db.createObjectStore('products', { keyPath: 'id', autoIncrement: true });
@@ -2177,270 +2209,4 @@ ${offerSummaryLines}`;
             getStore('shops', 'readonly').getAll().onsuccess = eShops => {
                 let allShops = eShops.target.result;
                 let shopOrderMap = {};
-                let shopPhoneMap = {};
-                let shopAddrMap = {};
-                allShops.forEach((s, index) => {
-                    shopOrderMap[s.name] = index;
-                    shopPhoneMap[s.name] = extractPhoneNumbers(s.details);
-                    shopAddrMap[s.name] = extractAddress(s.details) || s.route || '';
-                });
-
-                getStore('products', 'readonly').getAll().onsuccess = eP => {
-                    let prodList = eP.target.result;
-                    let prods = prodList.map(p => p.name);
-                    let prodPriceMap = {};
-                    prodList.forEach(p => prodPriceMap[p.name] = parseFloat(p.price) || 0);
-
-                    getStore('orders', 'readonly').getAll().onsuccess = eO => {
-                        let orders = eO.target.result.filter(o => (o.date || '').startsWith(selectedMonth));
-
-                        if(orders.length === 0) {
-                            document.getElementById('dateReportOutput').innerHTML = `<p style="color:red; text-align:center;">महिना ${displayMonth} साठी कोणतीही ऑर्डर सापडली नाही.</p>`;
-                            return;
-                        }
-
-                        let prodQtyTotals = {};
-                        let prodValTotals = {};
-                        prods.forEach(p => {
-                            prodQtyTotals[p] = 0;
-                            prodValTotals[p] = 0;
-                        });
-
-                        let totalBoxes = 0;
-                        let totalValue = 0;
-
-                        orders.forEach(o => {
-                            totalValue += (parseFloat(o.net) || 0);
-                            if(Array.isArray(o.items)) {
-                                o.items.forEach(i => {
-                                    let q = parseInt(i.qty) || 0;
-                                    let pKey = i.name === 'Gadabad' ? 'गडबड ₹200' : i.name;
-                                    let unitPrice = prodPriceMap[pKey] !== undefined ? prodPriceMap[pKey] : (parseFloat(i.price) || 0);
-                                    totalBoxes += q;
-                                    if(prodQtyTotals[pKey] !== undefined) {
-                                        prodQtyTotals[pKey] += q;
-                                        prodValTotals[pKey] += (q * unitPrice);
-                                    }
-                                });
-                            }
-                        });
-
-                        let html = `<h3>महिना: ${displayMonth} एकत्रित अहवाल</h3>`;
-                        html += `<div class="summary-box">
-                            <p><strong>एकूण ऑर्डर्स:</strong> ${orders.length}</p>
-                            <p style="margin-top:4px;"><strong>एकूण खपलेले प्रॉडक्ट्स (बॉक्स):</strong> ${totalBoxes} | <strong>एकूण व्हॅल्यू (नेट):</strong> ₹${totalValue.toFixed(2)}</p>
-                        </div>`;
-
-                        html += '<div class="table-responsive"><table><thead><tr><th>प्रॉडक्ट</th><th>एकूण खप (बॉक्स)</th><th>एकूण व्हॅल्यू (₹)</th></tr></thead><tbody>';
-
-                        prods.forEach(p => {
-                            let qty = prodQtyTotals[p] || 0;
-                            let val = prodValTotals[p] || 0;
-
-                            html += `<tr>
-                                <td><b>${p}</b></td>
-                                <td>${qty}</td>
-                                <td>₹${val.toFixed(2)}</td>
-                            </tr>`;
-                        });
-
-                        html += `<tr class="total-row">
-                            <td>एकूण (TOTAL)</td>
-                            <td>${totalBoxes}</td>
-                            <td>₹${totalValue.toFixed(2)}</td>
-                        </tr></tbody></table></div>`;
-
-                        let shopAgg = {};
-                        orders.forEach(o => {
-                            if(!shopAgg[o.shop]) {
-                                shopAgg[o.shop] = {
-                                    shop: o.shop,
-                                    route: o.route || '',
-                                    phone: shopPhoneMap[o.shop] || '',
-                                    address: shopAddrMap[o.shop] || (o.route || ''),
-                                    offers: [],
-                                    boxes: 0,
-                                    net: 0
-                                };
-                            }
-                            const effOffer = resolveOrderOffer(o);
-                            if (effOffer && !shopAgg[o.shop].offers.includes(effOffer)) {
-                                shopAgg[o.shop].offers.push(effOffer);
-                            }
-                            shopAgg[o.shop].net += (parseFloat(o.net) || 0);
-                            if(Array.isArray(o.items)) {
-                                o.items.forEach(i => shopAgg[o.shop].boxes += (parseInt(i.qty) || 0));
-                            }
-                        });
-
-                        let shopRows = Object.values(shopAgg).sort((a, b) => {
-                            let posA = shopOrderMap[a.shop] !== undefined ? shopOrderMap[a.shop] : 999;
-                            let posB = shopOrderMap[b.shop] !== undefined ? shopOrderMap[b.shop] : 999;
-                            return posA - posB;
-                        });
-
-                        html += '<h4 style="margin-top:14px; font-size:0.92rem;">दुकानानुसार महिन्याचा तपशील (संपर्क व कॉल)</h4>';
-                        html += '<div class="table-responsive"><table><thead><tr><th>क्र.</th><th>दुकान नाव</th><th>ऑफर</th><th>पत्ता</th><th>संपर्क नंबर</th><th>बॉक्स</th><th>रक्कम</th></tr></thead><tbody>';
-                        shopRows.forEach((sr, idx) => {
-                            html += `<tr>
-                                <td>${idx + 1}</td>
-                                <td><b>${sr.shop}</b></td>
-                                <td>${sr.offers.length ? sr.offers.join(', ') : '-'}</td>
-                                <td>${sr.address || '-'}</td>
-                                <td>${renderCallButton(sr.phone)}</td>
-                                <td>${sr.boxes}</td>
-                                <td><b>₹${sr.net.toFixed(2)}</b></td>
-                            </tr>`;
-                        });
-                        html += '</tbody></table></div>';
-
-                        let routesList = [...new Set(orders.map(o => o.route))].join(', ');
-                        const monthOfferLines = shopRows
-                            .map((sr, idx) => `${idx + 1}. ${sr.shop} (₹${sr.net.toFixed(0)}) — ${sr.offers.length ? sr.offers.join(', ') : 'ऑफर नाही'}`)
-                            .join('\n');
-
-                        let csvContent = '\uFEFF';
-                        csvContent += `"कालिदास आईस्क्रीम - मासिक एकत्रित अहवाल"\n`;
-                        csvContent += `"महिना: ${displayMonth} | रूट: ${routesList} | एकूण बॉक्स: ${totalBoxes} | एकूण व्हॅल्यू: ₹${totalValue.toFixed(2)}"\n\n`;
-                        csvContent += `"प्रॉडक्ट","एकूण खप (बॉक्स)","एकूण व्हॅल्यू (₹)"\n`;
-                        prods.forEach(p => {
-                            let qty = prodQtyTotals[p] || 0;
-                            let val = prodValTotals[p] || 0;
-                            csvContent += `"${p}","${qty}","${val.toFixed(2)}"\n`;
-                        });
-                        csvContent += `\n"दुकानानुसार तपशील"\n`;
-                        csvContent += `"क्र.","दुकान नाव","काऊंटर ऑफर","पत्ता","संपर्क नंबर","एकूण बॉक्स","नेट रक्कम (₹)"\n`;
-                        shopRows.forEach((sr, idx) => {
-                            let offStr = (sr.offers.join(', ') || '').replace(/"/g, '""');
-                            csvContent += `"${idx + 1}","${sr.shop}","${offStr}","${sr.address}","${sr.phone}","${sr.boxes}","${sr.net.toFixed(2)}"\n`;
-                        });
-
-                        latestReportPayload = {
-                            displayDate: `Month_${displayMonth}`,
-                            csvText: csvContent,
-                            whatsappSummary:
-`🍨 *कालिदास आईस्क्रीम - मासिक अहवाल*
-🗓️ *महिना:* ${displayMonth}
-🛣️ *रूट:* ${routesList}
-📦 *एकूण बॉक्स:* ${totalBoxes} | 💰 *एकूण व्हॅल्यू:* ₹${totalValue.toFixed(2)}
-
-🎁 *ऑफर तपशील:*
-${monthOfferLines}`
-                        };
-
-                        html += `<button class="btn-whatsapp" style="margin-top:8px;" onclick="shareCSVDirectToWhatsApp()">📤 मासिक CSV व ऑफर अहवाल व्हॉट्सॲप ला पाठवा</button>`;
-                        document.getElementById('dateReportOutput').innerHTML = html;
-                    };
-                };
-            };
-        }
-
-        async function triggerCSVShare(payload) {
-            let fileName = `Kalidas_Report_${payload.displayDate}.csv`;
-            let blob = new Blob([payload.csvText], { type: 'text/csv;charset=utf-8;' });
-            let file = new File([blob], fileName, { type: 'text/csv' });
-            const shareText = payload.whatsappSummary || `दिनांक ${payload.displayDate} चा ऑर्डर CSV अहवाल`;
-
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                try {
-                    await navigator.share({
-                        title: `कालिदास ऑर्डर अहवाल - ${payload.displayDate}`,
-                        text: shareText,
-                        files: [file]
-                    });
-                    return;
-                } catch (err) {
-                    if (err.name === 'AbortError') return;
-                }
-            }
-
-            let l = document.createElement('a');
-            l.href = URL.createObjectURL(blob);
-            l.download = fileName;
-            l.click();
-            setTimeout(() => {
-                alert("तुमच्या ब्राउझरमध्ये थेट फाईल शेअरिंग ब्लॉक असल्याने फाईल डाऊनलोड केली आहे. व्हॉट्सॲप उघडून Document मधून ही फाईल पाठवा.");
-                window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, "_blank");
-            }, 800);
-        }
-
-        async function shareCSVDirectToWhatsApp() {
-            if(!latestReportPayload.csvText) {
-                return alert('कृपया आधी अहवाल जनरेट करा.');
-            }
-            await triggerCSVShare(latestReportPayload);
-        }
-
-        function exportJSON() {
-            let data = { customShops: getCustomShops() };
-            getStore('products', 'readonly').getAll().onsuccess = e1 => {
-                data.products = e1.target.result;
-                getStore('shops', 'readonly').getAll().onsuccess = e2 => {
-                    data.shops = e2.target.result;
-                    getStore('orders', 'readonly').getAll().onsuccess = e3 => {
-                        data.orders = e3.target.result;
-                        let blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-                        let l = document.createElement('a');
-                        l.href = URL.createObjectURL(blob);
-                        l.download = "backup.json";
-                        l.click();
-                    };
-                };
-            };
-        }
-
-        // Cache Storage & Service Worker registration
-        const OFFLINE_CACHE_NAME = 'kalidas-page-cache-v55';
-
-        function updateNetworkBadge() {
-            const badge = document.getElementById('netStatusBadge');
-            if (!badge) return;
-            if (navigator.onLine) {
-                badge.textContent = 'ऑनलाइन';
-                badge.classList.remove('offline');
-            } else {
-                badge.textContent = 'ऑफलाइन';
-                badge.classList.add('offline');
-            }
-        }
-
-        async function cacheCurrentPageForOffline() {
-            if (!('caches' in window)) return;
-            try {
-                const cache = await caches.open(OFFLINE_CACHE_NAME);
-                const pageUrl = window.location.href.split('#')[0];
-                if (pageUrl.startsWith('http://') || pageUrl.startsWith('https://')) {
-                    const response = await fetch(pageUrl, { cache: 'no-store' });
-                    if (response && response.ok) {
-                        await cache.put(pageUrl, response.clone());
-                        await cache.put('./', response);
-                    }
-                }
-            } catch (_) {}
-        }
-
-        window.addEventListener('online', () => {
-            updateNetworkBadge();
-            cacheCurrentPageForOffline();
-        });
-        window.addEventListener('offline', updateNetworkBadge);
-        document.addEventListener('visibilitychange', () => {
-            if (!document.hidden) syncTodayDatesIfNeeded();
-        });
-        window.addEventListener('pageshow', () => {
-            syncTodayDatesIfNeeded();
-        });
-        window.addEventListener('focus', () => {
-            syncTodayDatesIfNeeded();
-        });
-        window.addEventListener('load', () => {
-            updateNetworkBadge();
-            syncTodayDatesIfNeeded();
-            cacheCurrentPageForOffline();
-            if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('./sw.js?v=55', { scope: './' }).catch(() => {});
-            }
-        });
-    </script>
-</body>
-</html>
+         
