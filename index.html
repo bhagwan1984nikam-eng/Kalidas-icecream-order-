@@ -268,12 +268,20 @@
             return `${y}-${m}`;
         }
 
-        function syncTodayDatesIfNeeded() {
+        function syncTodayDatesIfNeeded(forceReset = false) {
             const today = getTodayLocalISO();
             const editingId = document.getElementById('editingOrderId')?.value;
             const orderDateEl = document.getElementById('orderDate');
-            if (orderDateEl && !editingId && orderDateEl.value !== today) {
+            if (orderDateEl && (!editingId || forceReset)) {
                 orderDateEl.value = today;
+            }
+            const repDateEl = document.getElementById('reportDateSelect');
+            if (repDateEl && !repDateEl.dataset.userPicked) {
+                repDateEl.value = today;
+            }
+            const repMonthEl = document.getElementById('reportMonthSelect');
+            if (repMonthEl && !repMonthEl.dataset.userPicked) {
+                repMonthEl.value = getCurrentMonthLocalISO();
             }
         }
 
@@ -830,6 +838,10 @@
                 } else {
                     loadOrders();
                 }
+            };
+
+            tx.oncomplete = () => {
+                syncTodayDatesIfNeeded();
             };
         }
 
@@ -2376,7 +2388,7 @@ ${monthOfferLines}`
         }
 
         // Cache Storage & Service Worker registration
-        const OFFLINE_CACHE_NAME = 'kalidas-page-cache-v53';
+        const OFFLINE_CACHE_NAME = 'kalidas-page-cache-v55';
 
         function updateNetworkBadge() {
             const badge = document.getElementById('netStatusBadge');
@@ -2413,12 +2425,18 @@ ${monthOfferLines}`
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden) syncTodayDatesIfNeeded();
         });
+        window.addEventListener('pageshow', () => {
+            syncTodayDatesIfNeeded();
+        });
+        window.addEventListener('focus', () => {
+            syncTodayDatesIfNeeded();
+        });
         window.addEventListener('load', () => {
             updateNetworkBadge();
             syncTodayDatesIfNeeded();
             cacheCurrentPageForOffline();
             if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+                navigator.serviceWorker.register('./sw.js?v=55', { scope: './' }).catch(() => {});
             }
         });
     </script>
