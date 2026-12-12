@@ -1,9 +1,11 @@
-const CACHE_NAME = 'kalidas-page-cache-v55';
+const CACHE_NAME = 'kalidas-page-cache-v56';
+
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
-  './icon.png'
+  './icon-192.png',
+  './icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
