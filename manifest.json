@@ -1,25 +1,26 @@
-
 {
-  "name": "कालिदास आईस्क्रीम",
-  "short_name": "कालिदास",
-  "start_url": "./index.html",
+  "name": "कालिदास आईस्क्रीम ऑर्डर ॲप",
+  "short_name": "कालिदास ऑर्डर",
+  "description": "कालिदास आईस्क्रीम मार्गानुसार ऑर्डर नोंदणी, बिलिंग आणि दैनिक अहवाल ॲप",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#ffffff",
+  "background_color": "#f4f6f8",
   "theme_color": "#d81b60",
+  "lang": "mr",
   "icons": [
     {
       "src": "./icon.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
       "src": "./icon.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
   ]
 }
