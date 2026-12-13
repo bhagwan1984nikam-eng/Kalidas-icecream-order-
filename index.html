@@ -407,7 +407,6 @@
             {"route": "Banda", "name": "Sai Shraddha patradevi road Banda", "details": "aakerkar 7748844084"},
             {"route": "Banda", "name": "Deepak cold drink fish market Banda", "details": "kesarkar 9673357797"},
             {"route": "Banda", "name": "Mauli general Store, insuli ,near insuli High School", "details": "7588862554"},
-            
             {"route": "Dodamarg", "name": "G.G. kesarkar Degve", "details": "9 420 845 140"},
             {"route": "Dodamarg", "name": "swayambhu general Store Degve", "details": "Guru keSarkar 758 865 8179"},
             {"route": "Dodamarg", "name": "Swami Samarth ,Morgaon", "details": "uttam gawas 9405571287"},
@@ -2200,13 +2199,163 @@ ${offerSummaryLines}`;
             await triggerCSVShare(payload);
         }
 
-        function generateMonthlyReport() {
+    function generateMonthlyReport() {
             let selectedMonth = document.getElementById('reportMonthSelect').value;
             if(!selectedMonth) return;
 
             let displayMonth = formatMonthMY(selectedMonth);
+            routeReportPayloads = {};
 
             getStore('shops', 'readonly').getAll().onsuccess = eShops => {
                 let allShops = eShops.target.result;
                 let shopOrderMap = {};
-         
+                let shopPhoneMap = {};
+                let shopAddrMap = {};
+                allShops.forEach((s, index) => {
+                    shopOrderMap[`${s.route}__${s.name}`] = index;
+                    if (shopOrderMap[s.name] === undefined) shopOrderMap[s.name] = index;
+                    shopPhoneMap[`${s.route}__${s.name}`] = extractPhoneNumbers(s.details);
+                    if (!shopPhoneMap[s.name]) shopPhoneMap[s.name] = extractPhoneNumbers(s.details);
+                    shopAddrMap[`${s.route}__${s.name}`] = extractAddress(s.details) || s.route || '';
+                    if (!shopAddrMap[s.name]) shopAddrMap[s.name] = extractAddress(s.details) || s.route || '';
+                });
+
+                getStore('products', 'readonly').getAll().onsuccess = eP => {
+                    let prods = eP.target.result.map(p => p.name);
+                    getStore('orders', 'readonly').getAll().onsuccess = eO => {
+                        let orders = eO.target.result.filter(o => (o.date || '').startsWith(selectedMonth));
+
+                        if(orders.length === 0) {
+                            document.getElementById('dateReportOutput').innerHTML = `<p style="color:red; text-align:center;">महिना ${displayMonth} साठी कोणतीही ऑर्डर सापडली नाही.</p>`;
+                            return;
+                        }
+
+                        orders.sort((a, b) => {
+                            if ((a.date || '') !== (b.date || '')) return (a.date || '').localeCompare(b.date || '');
+                            if ((a.route || '') !== (b.route || '')) return (a.route || '').localeCompare(b.route || '');
+                            let posA = shopOrderMap[`${a.route}__${a.shop}`] !== undefined ? shopOrderMap[`${a.route}__${a.shop}`] : 999;
+                            let posB = shopOrderMap[`${b.route}__${b.shop}`] !== undefined ? shopOrderMap[`${b.route}__${b.shop}`] : 999;
+                            return posA - posB;
+                        });
+
+                        const monthLabel = `मासिक अहवाल (${displayMonth})`;
+                        const built = buildRouteOrdersTableAndCSV(orders, prods, shopPhoneMap, shopAddrMap, displayMonth, monthLabel);
+
+                        latestReportPayload = {
+                            displayDate: `Monthly_${displayMonth}`,
+                            csvText: built.csvContent,
+                            whatsappSummary:
+`🍨 *कालिदास आईस्क्रीम - मासिक एकत्रित अहवाल*
+🗓️ *महिना:* ${displayMonth}
+🧾 *एकूण ऑर्डर्स:* ${orders.length}
+📦 *एकूण बॉक्स:* ${built.grandQty}
+💰 *एकूण रक्कम:* ₹${built.grandAmt.toFixed(2)}`
+                        };
+
+                        document.getElementById('dateReportOutput').innerHTML = `
+                            <div class="route-report-card">
+                                <h4>🗓️ महिना: ${displayMonth} चा एकत्रित अहवाल (${orders.length} ऑर्डर्स | बॉक्स: ${built.grandQty} | एकूण: ₹${built.grandAmt.toFixed(2)})</h4>
+                                ${built.html}
+                                <button class="btn-whatsapp" style="margin-top:8px;" onclick="shareCSVDirectToWhatsApp()">📤 मासिक अहवाल (CSV) व्हॉट्सॲप ला पाठवा</button>
+                            </div>
+                        `;
+                    };
+                };
+            };
+        }
+
+        async function shareCSVDirectToWhatsApp() {
+            if (!latestReportPayload || !latestReportPayload.csvText) {
+                return alert('कृपया आधी अहवाल जनरेट करा.');
+            }
+            await triggerCSVShare(latestReportPayload);
+        }
+
+        async function triggerCSVShare(payload) {
+            const fileName = `Kalidas_Orders_${sanitizeFileName(payload.displayDate)}.csv`;
+            const csvBlob = new Blob([payload.csvText], { type: 'text/csv;charset=utf-8;' });
+            const csvFile = new File([csvBlob], fileName, { type: 'text/csv' });
+
+            if (navigator.canShare && navigator.canShare({ files: [csvFile] })) {
+                try {
+                    await navigator.share({
+                        title: `कालिदास आईस्क्रीम अहवाल - ${payload.displayDate}`,
+                        text: payload.whatsappSummary || '',
+                        files: [csvFile]
+                    });
+                    return;
+                } catch (err) {
+                    if (err.name === 'AbortError') return;
+                }
+            }
+
+            const url = URL.createObjectURL(csvBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            a.click();
+            setTimeout(() => {
+                URL.revokeObjectURL(url);
+                alert("CSV अहवाल डाऊनलोड झाला आहे. आता WhatsApp उघडून ती फाईल पाठवा.");
+                window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(payload.whatsappSummary || '')}`, "_blank");
+            }, 600);
+        }
+
+        function exportJSON() {
+            if (!db) return alert('डेटाबेस तयार नाही.');
+            let tx = db.transaction(['products', 'shops', 'orders'], 'readonly');
+            let backup = { exportedAt: new Date().toISOString(), products: [], shops: [], orders: [] };
+
+            tx.objectStore('products').getAll().onsuccess = e => { backup.products = e.target.result || []; };
+            tx.objectStore('shops').getAll().onsuccess = e => { backup.shops = e.target.result || []; };
+            tx.objectStore('orders').getAll().onsuccess = e => { backup.orders = e.target.result || []; };
+
+            tx.oncomplete = () => {
+                const jsonStr = JSON.stringify(backup, null, 2);
+                const blob = new Blob([jsonStr], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Kalidas_Backup_${getTodayLocalISO()}.json`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1500);
+            };
+        }
+
+        function updateNetworkBadge() {
+            const badge = document.getElementById('netStatusBadge');
+            if (!badge) return;
+            if (navigator.onLine) {
+                badge.textContent = 'ऑनलाइन';
+                badge.classList.remove('offline');
+            } else {
+                badge.textContent = 'ऑफलाइन';
+                badge.classList.add('offline');
+            }
+        }
+
+        // तारीख रोज ऑटोमॅटिक अपडेट होण्यासाठी आणि ऑफलाइन स्टेटससाठी इवेंट्स
+        window.addEventListener('online', updateNetworkBadge);
+        window.addEventListener('offline', updateNetworkBadge);
+        window.addEventListener('focus', () => syncTodayDatesIfNeeded());
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) syncTodayDatesIfNeeded();
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            updateNetworkBadge();
+            syncTodayDatesIfNeeded(true);
+            const repDate = document.getElementById('reportDateSelect');
+            if (repDate) repDate.addEventListener('change', function() { this.dataset.userPicked = 'true'; });
+            const repMonth = document.getElementById('reportMonthSelect');
+            if (repMonth) repMonth.addEventListener('change', function() { this.dataset.userPicked = 'true'; });
+        });
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            });
+        }
+    </script>
+</body>
+</html>     
