@@ -742,12 +742,7 @@
                 if(!db.objectStoreNames.contains('orders')) db.createObjectStore('orders', { keyPath: 'id', autoIncrement: true });
             };
         }
-        req.onupgradeneeded = e => {
-            let db = e.target.result;
-            if(!db.objectStoreNames.contains('products')) db.createObjectStore('products', { keyPath: 'id', autoIncrement: true });
-            if(!db.objectStoreNames.contains('shops')) db.createObjectStore('shops', { keyPath: 'id', autoIncrement: true });
-            if(!db.objectStoreNames.contains('orders')) db.createObjectStore('orders', { keyPath: 'id', autoIncrement: true });
-        };
+
 
         function formatDateDMY(dateStr) {
             if(!dateStr) return '';
@@ -856,7 +851,19 @@
                             upsertCustomShop(s);
                         }
                     });
-                    loadShops();
+                    // नवीन defaultShops डेटाबेसमध्ये नसल्यास आपोआप जोडणे
+                    const missingDefaults = defaultShops.filter(ds => !shops.some(
+                        s => (s.route || '').trim().toLowerCase() === ds.route.trim().toLowerCase() &&
+                             (s.name || '').trim().toLowerCase() === ds.name.trim().toLowerCase()
+                    ));
+                    if (missingDefaults.length > 0) {
+                        let txAdd = db.transaction('shops', 'readwrite');
+                        let stAdd = txAdd.objectStore('shops');
+                        missingDefaults.forEach(md => stAdd.add({ ...md }));
+                        txAdd.oncomplete = () => loadShops();
+                    } else {
+                        loadShops();
+                    }
                 }
             };
 
@@ -2352,11 +2359,11 @@ ${offerSummaryLines}`;
             if (repMonth) repMonth.addEventListener('change', function() { this.dataset.userPicked = 'true'; });
         });
 
-        if ('serviceWorker' in navigator) {
+        if ('serviceWorker' in navigator && (window.location.protocol === 'http:' || window.location.protocol === 'https:')) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('./sw.js').catch(() => {});
             });
         }
     </script>
 </body>
-</html>     
+</html>
