@@ -76,6 +76,8 @@
         th { background: #f7fafc; color: #4a5568; font-weight: 600; }
         tr.total-row { background: #fffaf0; font-weight: bold; }
         .prod-thumb { width: 42px; height: 42px; object-fit: cover; border-radius: 5px; border: 1px solid #e2e8f0; }
+        .report-note-input { min-width: 175px; padding: 6px 8px; border: 1px solid #cfd8dc; border-radius: 6px; font-size: 0.8rem; background: #fffdf7 !important; color: #2c3e50 !important; }
+        .report-note-input:focus { border-color: var(--primary); background: #fff !important; }
         
         .nav-tabs { position: fixed; bottom: 0; left: 0; right: 0; background: white; display: flex; border-top: 1px solid #e2e8f0; z-index: 1000; box-shadow: 0 -2px 10px rgba(0,0,0,0.05); }
         .nav-tab { flex: 1; text-align: center; padding: 10px 2px; font-size: 0.78rem; background: none; border: none; cursor: pointer; color: #718096; font-weight: bold; }
@@ -152,6 +154,10 @@
                     <div class="form-group" style="margin-top:8px;">
                         <label>काऊंटर ऑफर / स्कीम (Counter Offer - रकमेनुसार आपोआप):</label>
                         <input type="text" id="orderCounterOffer" data-manual="false" oninput="this.dataset.manual='true'" placeholder="उदा. 1 Vanilla Family Pack Free">
+                    </div>
+                    <div class="form-group" style="margin-top:8px;">
+                        <label>दुकानदार मागणी / तक्रार / माहिती (Shop Note):</label>
+                        <input type="text" id="orderShopNote" placeholder="उदा. फ्रिज दुरुस्ती, नवीन फ्लेवर मागणी, तक्रार इ.">
                     </div>
                     <div class="form-group" style="margin-top:8px;"><label>सवलत (₹):</label><input type="number" id="orderDiscount" value="0" oninput="calcTotal()"></div>
                     <div class="form-group"><label>जमा (₹):</label><input type="number" id="orderPaid" value="0" oninput="calcTotal()"></div>
@@ -1183,6 +1189,8 @@
             const offerInput = document.getElementById('orderCounterOffer');
             offerInput.value = '';
             offerInput.dataset.manual = 'false';
+            const noteInput = document.getElementById('orderShopNote');
+            if (noteInput) noteInput.value = '';
             document.getElementById('orderDiscount').value = 0;
             document.getElementById('orderPaid').value = 0;
             calcTotal();
@@ -1194,6 +1202,7 @@
             let shop = document.getElementById('orderShop').value;
             let date = document.getElementById('orderDate').value || getTodayLocalISO();
             let offer = document.getElementById('orderCounterOffer').value.trim();
+            let shopNote = (document.getElementById('orderShopNote')?.value || '').trim();
 
             if(!route) return alert('कृपया मार्ग (Route) निवडा.');
             if(!shop) return alert('कृपया दुकान (Shop) निवडा.');
@@ -1217,6 +1226,7 @@
             let order = {
                 route, shop, date, items,
                 offer,
+                shopNote,
                 subtotal,
                 discount,
                 net,
@@ -1261,6 +1271,8 @@
                 const offerInput = document.getElementById('orderCounterOffer');
                 offerInput.value = resolveOrderOffer(o);
                 offerInput.dataset.manual = (o.offer && o.offer.trim()) ? 'true' : 'false';
+                const noteInput = document.getElementById('orderShopNote');
+                if (noteInput) noteInput.value = o.shopNote || '';
                 document.getElementById('orderDiscount').value = o.discount;
                 document.getElementById('orderPaid').value = o.paid;
 
@@ -1996,8 +2008,124 @@ ${itemsSummary}
             }, 700);
         }
 
+        function escapeAttr(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function saveReportShopNote(orderId, noteValue) {
+            if (!db || !orderId) return;
+            const cleanNote = String(noteValue || '').trim();
+            const store = getStore('orders', 'readwrite');
+            store.get(orderId).onsuccess = e => {
+                const ord = e.target.result;
+                if (!ord) return;
+                ord.shopNote = cleanNote;
+                store.put(ord).onsuccess = () => {
+                    // सध्याचा अहवाल CSV आणि WhatsApp मजकूर त्वरित अद्ययावत ठेवण्यासाठी
+                    const activeReportTab = document.getElementById('sec-reports')?.classList.contains('active');
+                    if (activeReportTab) {
+                        const dateInput = document.getElementById('reportDateSelect');
+                        const monthInput = document.getElementById('reportMonthSelect');
+                        if (dateInput && dateInput.dataset.lastMode === 'month' && monthInput?.value) {
+                            refreshReportPayloadsOnly('month');
+                        } else {
+                            refreshReportPayloadsOnly('date');
+                        }
+                    }
+                };
+            };
+        }
+
+        function refreshReportPayloadsOnly(mode) {
+            getStore('shops', 'readonly').getAll().onsuccess = eShops => {
+                let allShops = eShops.target.result;
+                let shopOrderMap = {};
+                let shopPhoneMap = {};
+                let shopAddrMap = {};
+                allShops.forEach((s, index) => {
+                    shopOrderMap[`${s.route}__${s.name}`] = index;
+                    if (shopOrderMap[s.name] === undefined) shopOrderMap[s.name] = index;
+                    shopPhoneMap[`${s.route}__${s.name}`] = extractPhoneNumbers(s.details);
+                    if (!shopPhoneMap[s.name]) shopPhoneMap[s.name] = extractPhoneNumbers(s.details);
+                    shopAddrMap[`${s.route}__${s.name}`] = extractAddress(s.details) || s.route || '';
+                    if (!shopAddrMap[s.name]) shopAddrMap[s.name] = extractAddress(s.details) || s.route || '';
+                });
+
+                getStore('products', 'readonly').getAll().onsuccess = eP => {
+                    let prods = eP.target.result.map(p => p.name);
+                    getStore('orders', 'readonly').getAll().onsuccess = eO => {
+                        if (mode === 'month') {
+                            let selectedMonth = document.getElementById('reportMonthSelect').value;
+                            let displayMonth = formatMonthMY(selectedMonth);
+                            let orders = eO.target.result.filter(o => (o.date || '').startsWith(selectedMonth));
+                            orders.sort((a, b) => {
+                                if ((a.date || '') !== (b.date || '')) return (a.date || '').localeCompare(b.date || '');
+                                if ((a.route || '') !== (b.route || '')) return (a.route || '').localeCompare(b.route || '');
+                                let posA = shopOrderMap[`${a.route}__${a.shop}`] !== undefined ? shopOrderMap[`${a.route}__${a.shop}`] : 999;
+                                let posB = shopOrderMap[`${b.route}__${b.shop}`] !== undefined ? shopOrderMap[`${b.route}__${b.shop}`] : 999;
+                                return posA - posB;
+                            });
+                            const monthLabel = `मासिक अहवाल (${displayMonth})`;
+                            const built = buildRouteOrdersTableAndCSV(orders, prods, shopPhoneMap, shopAddrMap, displayMonth, monthLabel);
+                            latestReportPayload = {
+                                displayDate: `Monthly_${displayMonth}`,
+                                csvText: built.csvContent,
+                                whatsappSummary: built.whatsappSummary
+                            };
+                        } else {
+                            let selectedDate = document.getElementById('reportDateSelect').value;
+                            let displayDate = formatDateDMY(selectedDate);
+                            let orders = eO.target.result.filter(o => o.date === selectedDate);
+                            let byRoute = {};
+                            orders.forEach(o => {
+                                const rName = (o.route || 'इतर').trim();
+                                if (!byRoute[rName]) byRoute[rName] = [];
+                                byRoute[rName].push(o);
+                            });
+                            const routeNames = Object.keys(byRoute);
+                            routeNames.forEach((rName, rIdx) => {
+                                let rOrders = byRoute[rName];
+                                rOrders.sort((a, b) => {
+                                    let posA = shopOrderMap[`${rName}__${a.shop}`] !== undefined ? shopOrderMap[`${rName}__${a.shop}`] : (shopOrderMap[a.shop] !== undefined ? shopOrderMap[a.shop] : 999);
+                                    let posB = shopOrderMap[`${rName}__${b.shop}`] !== undefined ? shopOrderMap[`${rName}__${b.shop}`] : (shopOrderMap[b.shop] !== undefined ? shopOrderMap[b.shop] : 999);
+                                    return posA - posB;
+                                });
+                                const built = buildRouteOrdersTableAndCSV(rOrders, prods, shopPhoneMap, shopAddrMap, displayDate, rName);
+                                routeReportPayloads[`route_${rIdx}`] = {
+                                    displayDate: `${displayDate}_${sanitizeFileName(rName)}`,
+                                    csvText: built.csvContent,
+                                    whatsappSummary: built.whatsappSummary
+                                };
+                            });
+                            if (routeNames.length > 1) {
+                                let allSorted = [...orders].sort((a, b) => {
+                                    if ((a.route || '') !== (b.route || '')) return (a.route || '').localeCompare(b.route || '');
+                                    let posA = shopOrderMap[`${a.route}__${a.shop}`] !== undefined ? shopOrderMap[`${a.route}__${a.shop}`] : 999;
+                                    let posB = shopOrderMap[`${b.route}__${b.shop}`] !== undefined ? shopOrderMap[`${b.route}__${b.shop}`] : 999;
+                                    return posA - posB;
+                                });
+                                const combinedLabel = `सर्व रूट एकत्रित (${routeNames.join(', ')})`;
+                                const combinedBuilt = buildRouteOrdersTableAndCSV(allSorted, prods, shopPhoneMap, shopAddrMap, displayDate, combinedLabel);
+                                latestReportPayload = {
+                                    displayDate: `${displayDate}_All_Routes`,
+                                    csvText: combinedBuilt.csvContent,
+                                    whatsappSummary: combinedBuilt.whatsappSummary
+                                };
+                            } else if (routeReportPayloads['route_0']) {
+                                latestReportPayload = { ...routeReportPayloads['route_0'] };
+                            }
+                        }
+                    };
+                };
+            };
+        }
+
         function buildRouteOrdersTableAndCSV(routeOrders, prods, shopPhoneMap, shopAddrMap, displayDate, routeLabel) {
-            let html = '<div class="table-responsive"><table><thead><tr><th>क्र.</th><th>दुकान नाव</th><th>बिल</th><th>काऊंटर ऑफर</th><th>पत्ता</th><th>संपर्क नंबर</th>';
+            let html = '<div class="table-responsive"><table><thead><tr><th>क्र.</th><th>दुकान नाव</th><th>दुकानदार मागणी / तक्रार / माहिती</th><th>बिल</th><th>काऊंटर ऑफर</th><th>पत्ता</th><th>संपर्क नंबर</th>';
             prods.forEach(p => html += `<th>${p}</th>`);
             html += '<th>एकूण बॉक्स</th><th>नेट रक्कम</th></tr></thead><tbody>';
 
@@ -2025,8 +2153,10 @@ ${itemsSummary}
                 let addr = shopAddrMap[`${o.route}__${o.shop}`] || shopAddrMap[o.shop] || (o.route || '-');
                 const effOffer = resolveOrderOffer(o);
                 let offerCell = effOffer ? `<b>${effOffer}</b>` : '-';
+                const noteVal = escapeAttr(o.shopNote || '');
+                const noteCell = `<input type="text" class="report-note-input" value="${noteVal}" placeholder="मागणी / तक्रार लिहा..." onchange="saveReportShopNote(${o.id}, this.value)" onblur="saveReportShopNote(${o.id}, this.value)">`;
 
-                html += `<tr><td>${idx + 1}</td><td><b>${o.shop}</b></td><td><button class="btn-bill" onclick="openOrderBillById(${o.id})">📄 बिल</button></td><td>${offerCell}</td><td>${addr}</td><td>${renderCallButton(phone)}</td>`;
+                html += `<tr><td>${idx + 1}</td><td><b>${o.shop}</b></td><td>${noteCell}</td><td><button class="btn-bill" onclick="openOrderBillById(${o.id})">📄 बिल</button></td><td>${offerCell}</td><td>${addr}</td><td>${renderCallButton(phone)}</td>`;
                 prods.forEach(p => {
                     let qVal = pMap[p] || 0;
                     html += `<td>${qVal}</td>`;
@@ -2037,7 +2167,7 @@ ${itemsSummary}
                 grandAmt += o.net;
             });
 
-            html += `<tr class="total-row"><td colspan="6">एकूण (${routeLabel})</td>`;
+            html += `<tr class="total-row"><td colspan="7">एकूण (${routeLabel})</td>`;
             prods.forEach(p => { html += `<td>${totals[p]}</td>`; });
             html += `<td><b>${grandQty}</b></td><td><b>₹${grandAmt.toFixed(2)}</b></td></tr></tbody></table></div>`;
 
@@ -2045,11 +2175,22 @@ ${itemsSummary}
                 .map((o, i) => `${i + 1}. ${o.shop} (₹${Number(o.net || 0).toFixed(0)}) — ${resolveOrderOffer(o) || 'ऑफर नाही'}`)
                 .join('\n');
 
+            const notesList = routeOrders
+                .filter(o => (o.shopNote || '').trim().length > 0)
+                .map((o, i) => `${i + 1}. ${o.shop}: ${(o.shopNote || '').trim()}`);
+            const notesSection = notesList.length > 0
+                ? `
+
+📝 *दुकानदार मागणी / तक्रार नोंद:*
+${notesList.join('
+')}`
+                : '';
+
             let csvContent = '\uFEFF';
             csvContent += `"कालिदास आईस्क्रीम"\n`;
             csvContent += `"दिनांक: ${displayDate} | रूट: ${routeLabel}"\n\n`;
 
-            let csvHeader = 'क्र.,दुकान नाव,काऊंटर ऑफर,पत्ता,संपर्क नंबर,';
+            let csvHeader = 'क्र.,दुकान नाव,दुकानदार मागणी / तक्रार / माहिती,काऊंटर ऑफर,पत्ता,संपर्क नंबर,';
             prods.forEach(p => csvHeader += `"${p}",`);
             csvHeader += 'एकूण बॉक्स,नेट रक्कम (₹)\n';
             csvContent += csvHeader;
@@ -2069,13 +2210,14 @@ ${itemsSummary}
                 let phone = shopPhoneMap[`${o.route}__${o.shop}`] || shopPhoneMap[o.shop] || '';
                 let addr = shopAddrMap[`${o.route}__${o.shop}`] || shopAddrMap[o.shop] || (o.route || '');
                 let offerStr = resolveOrderOffer(o).replace(/"/g, '""');
+                let noteStr = (o.shopNote || '').trim().replace(/"/g, '""');
 
-                csvContent += `"${idx + 1}","${o.shop}","${offerStr}","${addr}","${phone}",`;
+                csvContent += `"${idx + 1}","${o.shop}","${noteStr}","${offerStr}","${addr}","${phone}",`;
                 prods.forEach(p => { csvContent += `"${pMap[p] || 0}",`; });
                 csvContent += `"${rowTotalQty}","${o.net}"\n`;
             });
 
-            csvContent += `"","एकूण (${routeLabel})","","","",`;
+            csvContent += `"","एकूण (${routeLabel})","","","","",`;
             prods.forEach(p => {
                 csvContent += `"${totals[p]}",`;
             });
@@ -2088,7 +2230,7 @@ ${itemsSummary}
 📦 *एकूण बॉक्स:* ${grandQty} | 💰 *एकूण रक्कम:* ₹${grandAmt.toFixed(2)}
 
 🎁 *ऑफर तपशील:*
-${offerSummaryLines}`;
+${offerSummaryLines}${notesSection}`;
 
             return {
                 html,
@@ -2100,7 +2242,9 @@ ${offerSummaryLines}`;
         }
 
         function generateDateReport() {
-            let selectedDate = document.getElementById('reportDateSelect').value;
+            let repEl = document.getElementById('reportDateSelect');
+            if (repEl) repEl.dataset.lastMode = 'date';
+            let selectedDate = repEl.value;
             if(!selectedDate) return;
 
             let displayDate = formatDateDMY(selectedDate);
@@ -2208,6 +2352,8 @@ ${offerSummaryLines}`;
         }
 
     function generateMonthlyReport() {
+            let repEl = document.getElementById('reportDateSelect');
+            if (repEl) repEl.dataset.lastMode = 'month';
             let selectedMonth = document.getElementById('reportMonthSelect').value;
             if(!selectedMonth) return;
 
@@ -2249,6 +2395,13 @@ ${offerSummaryLines}`;
                         const monthLabel = `मासिक अहवाल (${displayMonth})`;
                         const built = buildRouteOrdersTableAndCSV(orders, prods, shopPhoneMap, shopAddrMap, displayMonth, monthLabel);
 
+                        const monthlyNotes = orders
+                            .filter(o => (o.shopNote || '').trim().length > 0)
+                            .map((o, i) => `${i + 1}. ${o.shop} (${formatDateDMY(o.date)}): ${(o.shopNote || '').trim()}`);
+                        const monthlyNotesBlock = monthlyNotes.length > 0
+                            ? `\n\n📝 *दुकानदार मागणी / तक्रार नोंद:*\n${monthlyNotes.join('\n')}`
+                            : '';
+
                         latestReportPayload = {
                             displayDate: `Monthly_${displayMonth}`,
                             csvText: built.csvContent,
@@ -2257,7 +2410,7 @@ ${offerSummaryLines}`;
 🗓️ *महिना:* ${displayMonth}
 🧾 *एकूण ऑर्डर्स:* ${orders.length}
 📦 *एकूण बॉक्स:* ${built.grandQty}
-💰 *एकूण रक्कम:* ₹${built.grandAmt.toFixed(2)}`
+💰 *एकूण रक्कम:* ₹${built.grandAmt.toFixed(2)}${monthlyNotesBlock}`
                         };
 
                         document.getElementById('dateReportOutput').innerHTML = `
